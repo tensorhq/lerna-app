@@ -16,3 +16,9 @@ desktop/release
 
 # copied from pdfjs-dist by scripts/copy-pdf-worker.mjs
 public/pdf.worker.min.mjs
+
+# Internal notes (design specs, plans, manual checks, early experiments): kept locally, never published.
+docs/superpowers/
+docs/manual-check.md
+spike/
+desktop/SPIKE.md
