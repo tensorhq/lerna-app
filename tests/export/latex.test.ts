@@ -40,11 +40,31 @@ describe('mdToLatex', () => {
     expect(n).toContain('\\end{enumerate}');
   });
   it('code blocks verbatim, safe against end marker', () => {
-    const out = c('```py\nx_1 = {a} & 2\n```');
+    const out = c('```\nx_1 = {a} & 2\n```');
     expect(out).toContain('\\begin{Verbatim}[fontsize=\\small,breaklines,breakanywhere]\nx_1 = {a} & 2\n\\end{Verbatim}');
     const evil = c('```\n\\end{Verbatim}\nboom\n```');
     expect(evil.match(/\\end\{Verbatim\}/g)).toHaveLength(1);
     expect(evil).toContain('boom');
+  });
+  it('highlights code blocks in a known language, with backslashes and braces escaped', () => {
+    const out = c('```python\ndef f(x):\n    return {"a": "\\\\n"}  # note\n```');
+    expect(out).toContain('\\begin{Verbatim}[commandchars=\\\\\\{\\},fontsize=\\small,breaklines,breakanywhere]');
+    expect(out).toContain('\\textcolor{hlkeyword}{def}');
+    expect(out).toContain('\\textcolor{hlcomment}{# note}');
+    expect(out).toContain('\\textcolor{hlstring}{"\\LBs{}\\LBs{}n"}');
+    expect(out).toContain('\\LOb{}');
+    expect(out).toContain('\\LCb{}');
+    // No raw brace or backslash is left outside a command: every line's braces balance.
+    const body = out.split('\n').slice(1, -3);
+    for (const line of body) expect((line.match(/\{/g) ?? []).length).toBe((line.match(/\}/g) ?? []).length);
+  });
+  it('keeps a colored token that spans lines on each line', () => {
+    const out = c('```python\ns = """one\ntwo"""\n```');
+    expect(out).toContain('\\textcolor{hlstring}{"""one}\n\\textcolor{hlstring}{two"""}');
+  });
+  it('leaves code blocks with no language or an unknown one plain', () => {
+    expect(c('```\nx = {1}\n```')).not.toContain('commandchars');
+    expect(c('```nosuchlang\nx = {1}\n```')).toContain('\\begin{Verbatim}[fontsize=\\small,breaklines,breakanywhere]\nx = {1}\n\\end{Verbatim}');
   });
   it('tables', () => {
     const out = c('| a | b |\n|---|---|\n| 1 | **2** |');

@@ -3,6 +3,7 @@ import remarkParse from 'remark-parse';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import type { Root, RootContent, Table } from 'mdast';
+import { highlightedVerbatim } from './highlight';
 
 export interface LatexCtx {
   margins: Record<string, { n: number; question: string; answer: string }>;
@@ -145,6 +146,8 @@ function node(n: RootContent, ctx: Ctx): string {
     case 'blockquote':
       return `\\begin{quote}\n${inline(n.children, ctx).trim()}\n\\end{quote}\n\n`;
     case 'code': {
+      const highlighted = highlightedVerbatim(n.value, n.lang);
+      if (highlighted) return highlighted;
       // Break any \end{Verbatim} line so it cannot terminate the environment early.
       const safe = n.value.replace(/\\end(\s*)\{Verbatim\}/g, '\\end $1{Verbatim}');
       return `\\begin{Verbatim}[fontsize=\\small,breaklines,breakanywhere]\n${safe}\n\\end{Verbatim}\n\n`;

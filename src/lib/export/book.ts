@@ -1,4 +1,5 @@
 import { escapeLatex, escapeUrl, mdToLatex, type LatexCtx } from './latex';
+import { HIGHLIGHT_PREAMBLE } from './highlight';
 
 /** One chapter (a lesson) as the export needs it; the shape the book chapters helper produces. */
 export type BookChapterInput = {
@@ -81,7 +82,7 @@ function bookTex(title: string, dates: string, count: number): string {
 \\usepackage{tabularx}
 \\usepackage{framed}
 \\usepackage{hyperref}
-\\hypersetup{colorlinks=true,linkcolor=black,urlcolor=black}
+${HIGHLIGHT_PREAMBLE}\\hypersetup{colorlinks=true,linkcolor=black,urlcolor=black}
 % tufte-book letterspaces all-caps text with \\MakeTextUppercase, which current LaTeX rejects.
 \\renewcommand{\\allcapsspacing}[1]{#1}
 \\renewcommand{\\smallcapsspacing}[1]{#1}

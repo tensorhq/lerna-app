@@ -13,7 +13,7 @@ describe('buildBook', () => {
     const { files } = buildBook(fixtureBook, fixtureChapters, { linkBase: 'lerna://' });
     const tex = files['book.tex'];
     expect(tex).toContain('\\documentclass{tufte-book}');
-    for (const p of ['booktabs', 'fancyvrb', 'fvextra', 'tabularx', 'hyperref', 'amsmath', 'amssymb']) expect(tex).toContain(`\\usepackage{${p}}`);
+    for (const p of ['booktabs', 'fancyvrb', 'fvextra', 'tabularx', 'hyperref', 'amsmath', 'amssymb', 'xcolor']) expect(tex).toContain(`\\usepackage{${p}}`);
     expect(tex).toContain('\\setmainfont{texgyrepagella}');
     expect(tex).toContain('\\title{Linear Algebra — Notes \\& Sketches [v2]}');
     expect(tex).toContain('\\maketitle');
@@ -25,6 +25,8 @@ describe('buildBook', () => {
     const chapters = [ch('L2', 'Second', 'two'), ch('L1', 'First', 'one', 'a b')];
     const { files } = buildBook({ title: 'B' }, chapters, { linkBase: 'http://127.0.0.1:3000' });
     expect(Object.keys(files).sort()).toEqual(['book.tex', 'chapters/1.tex', 'chapters/2.tex']);
+    for (const name of ['hlkeyword', 'hlstring', 'hlcomment']) expect(files['book.tex']).toContain(`\\definecolor{${name}}`);
+    expect(files['book.tex']).toContain('\\newcommand{\\LBs}');
     const book = files['book.tex'];
     expect(book.indexOf('\\input{chapters/1}')).toBeLessThan(book.indexOf('\\input{chapters/2}'));
     expect(files['chapters/1.tex']).toContain('\\chapter{Second}');
