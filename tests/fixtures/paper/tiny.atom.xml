@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>arXiv Query</title>
+  <entry>
+    <id>http://arxiv.org/abs/1706.03762v1</id>
+    <published>2017-06-12T17:57:34Z</published>
+    <title>Tiny Attention Paper</title>
+    <summary>We replace the softmax with a kernel.</summary>
+    <author><name>Ada Lovelace</name></author>
+    <author><name>Alan Turing</name></author>
+  </entry>
+</feed>

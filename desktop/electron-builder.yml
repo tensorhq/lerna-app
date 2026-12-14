@@ -1,0 +1,50 @@
+# Packages the desktop app: `npm run desktop:build` (next build, desktop/build.mjs, fetch-tectonic, then this).
+# Paths are relative to the project root. Output: desktop/release/Lerna-<version>-<arch>.dmg.
+# Signing: with a "Developer ID Application" certificate in the keychain the app is signed with it (hardened
+# runtime); notarized too when APPLE_KEYCHAIN_PROFILE names a `xcrun notarytool store-credentials` profile
+# (`npm run desktop:release`). Without a certificate, signing is skipped (fine for a local build).
+appId: dev.lerna.app
+productName: Lerna
+copyright: Copyright © 2026 Tensor LLC
+
+directories:
+  app: desktop/dist          # main.mjs + its package.json (written by desktop/build.mjs)
+  output: desktop/release
+  buildResources: desktop/build-resources
+
+# Electron from node_modules (the version the spike and tests use); nothing is downloaded or rebuilt.
+electronVersion: 45.7.0
+electronDist: node_modules/electron/dist
+npmRebuild: false
+files:
+  - main.mjs
+  - package.json
+  # desktop/dist has no dependencies; without this electron-builder falls back to the root node_modules.
+  - "!**/node_modules/**/*"
+
+# The Next standalone server goes to Resources/standalone through this hook: a real folder outside
+# app.asar (a child process runs server.js from disk, and better-sqlite3's .node must be a real file).
+afterPack: desktop/after-pack.cjs
+
+extraResources:
+  # Tectonic for the build's arch (desktop/fetch-tectonic.mjs); main.ts sets LERNA_TECTONIC to it.
+  - from: desktop/vendor/tectonic/darwin-${arch}
+    to: tectonic
+    filter: ["tectonic"]
+
+protocols:
+  - name: Lerna lesson link
+    schemes: [lerna]
+
+mac:
+  category: public.app-category.education
+  icon: desktop/build-resources/icon.icns   # made from icon.svg
+  target: dmg               # the build machine's arch; see README for x64
+  # identity: not set, so the keychain's Developer ID Application certificate is used (CSC_NAME picks one).
+  hardenedRuntime: true
+  entitlements: desktop/build-resources/entitlements.mac.plist
+  entitlementsInherit: desktop/build-resources/entitlements.mac.plist
+  gatekeeperAssess: false
+
+dmg:
+  artifactName: ${productName}-${version}-${arch}.${ext}

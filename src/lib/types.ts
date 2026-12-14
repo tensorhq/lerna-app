@@ -1,0 +1,50 @@
+/** `id` is stable across plan edits (notes are keyed on it); the step number is its position. */
+export type OutlineStep = { id: string; title: string; done: boolean };
+/** A span of a teacher message (offsets into `Message.content`) that belongs to one outline step. */
+export type Segment = { stepId: string; start: number; end: number };
+export type Lesson = { id: string; title: string; outline: OutlineStep[]; currentStep: number;
+  claudeSessionId: string | null; createdAt: number; updatedAt: number;
+  /** The book this lesson is a chapter of, and its place there (ascending; gaps allowed). */
+  bookId: string; positionInBook: number };
+/** A subject; its lessons are its chapters. Exactly one book is the Journal (rename-only). */
+export type Book = { id: string; title: string; position: number; createdAt: number; isJournal: boolean };
+export type Message = { id: string; lessonId: string; seq: number; role: 'user' | 'teacher';
+  content: string /* shown in UI */; sentContent: string | null /* user turns: exactly what the model got */;
+  /** Teacher turns: which step each part of `content` belongs to. Null for user and legacy messages. */
+  segments: Segment[] | null;
+  /** Teacher turns: files the reply changed in an editable code folder. Null when none. */
+  changedFiles: string[] | null;
+  createdAt: number };
+export type MessageAnchor = { messageId: string; exact: string; prefix: string; suffix: string };
+export type PaperAnchor = { kind: 'paper'; paperId: string; page: number; exact: string; prefix: string; suffix: string };
+export type Anchor = MessageAnchor | PaperAnchor;
+export const isPaperAnchor = (a: Anchor): a is PaperAnchor => 'kind' in a && a.kind === 'paper';
+export type PaperMeta = { id: string; arxivId: string; version: number; title: string; authors: string[];
+  published: string; abstract: string; url: string };
+export type Paper = PaperMeta & { hasSource: boolean; pages: number; fetchedAt: number };
+export type PinState = 'open' | 'collapsed' | 'closed';
+export type Delivery = 'none' | 'question_only' | 'gist';
+export type SideQuestion = { id: string; lessonId: string; anchor: Anchor; question: string;
+  state: PinState; status: 'answering' | 'done' | 'error'; claudeSessionId: string | null;
+  gist: string | null; delivery: Delivery; createdAt: number;
+  /** The outline step the question was asked in (set for questions pinned on a paper). */
+  stepId: string | null };
+export type SideTurn = { id: string; sideQuestionId: string; seq: number; role: 'user' | 'assistant'; content: string;
+  /** Answers: files the answer changed in an editable code folder. Null when none. */
+  changedFiles: string[] | null };
+/** A code folder attached to a lesson: an absolute real path on the machine where Claude runs. */
+export type Folder = {
+  path: string;
+  writable: boolean;
+  /** Set in folder lists: not passed to Claude now (checked on the other machine, or gone). */
+  unavailable?: boolean;
+};
+/** One outline step's notes. `generation` increments on every write (optimistic concurrency). */
+export type Note = { lessonId: string; stepId: string; body: string; margins: Record<string, string>;
+  status: 'draft' | 'final'; basedOn: string; generation: number; updatedAt: number };
+/** A chapter's end matter (Markdown), written from its notes. `basedOn` hashes the notes it was written from. */
+export type ChapterExtras = { lessonId: string; keyIdeas: string; review: string; glance: string; basedOn: string;
+  generation: number; updatedAt: number };
+/** Where the reader left a lesson: a message plus a 0-1 fraction of its height, and the open mode. */
+export type LessonView = { messageId: string | null; offset: number; mode: 'lesson' | 'notes';
+  seenMessageId: string | null; paperPage: number | null; paperOffset: number; updatedAt: number };

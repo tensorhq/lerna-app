@@ -1,0 +1,51 @@
+{
+  "name": "lerna-learn",
+  "productName": "Lerna",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "postinstall": "node scripts/copy-pdf-worker.mjs",
+    "predev": "node scripts/copy-pdf-worker.mjs",
+    "prebuild": "node scripts/copy-pdf-worker.mjs",
+    "dev": "next dev -H 127.0.0.1",
+    "build": "next build",
+    "start": "next start -H 127.0.0.1",
+    "test": "vitest run",
+    "desktop:prepare": "npm run build && node desktop/build.mjs",
+    "desktop:dev": "npm run desktop:prepare && electron desktop/dist/main.mjs",
+    "desktop:build": "npm run desktop:prepare && node desktop/fetch-tectonic.mjs && electron-builder --config desktop/electron-builder.yml --mac dmg",
+    "desktop:smoke": "node desktop/smoke.mjs",
+    "desktop:release": "APPLE_KEYCHAIN_PROFILE=${APPLE_KEYCHAIN_PROFILE:-lerna-notary} npm run desktop:build && node desktop/verify-signature.mjs"
+  },
+  "dependencies": {
+    "better-sqlite3": "^13.2.0",
+    "katex": "^0.19.1",
+    "next": "^16.5.1",
+    "pdfjs-dist": "^6.5.438",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
+    "rehype-highlight": "^7.0.2",
+    "rehype-katex": "^7.0.1",
+    "remark-gfm": "^4.0.1",
+    "remark-math": "^6.0.0",
+    "remark-parse": "^11.0.0",
+    "unified": "^11.0.5"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/mdast": "^4.0.4",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "electron": "45.7.0",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "jsdom": "^29.1.1",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
