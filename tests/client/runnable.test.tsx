@@ -169,10 +169,21 @@ describe('runnable code blocks', () => {
     expect(pageKeys).not.toHaveBeenCalled();
   });
 
+  it('installing after an error says what is being set up, instead of the first traceback', () => {
+    const runs: CodeRuns = {
+      ...fakeRuns(),
+      live: () => ({ status: 'preparing', outputs: [], installs: [], preparing: [], installFailed: [], settingUp: ['torch'], held: [{ type: 'error', ename: 'NameError', evalue: 'x', traceback: 'Traceback' }] }),
+    };
+    const host = mount(<CodeRunsContext.Provider value={runs}><TeacherMessage id="m1" content={content} /></CodeRunsContext.Provider>);
+    const out = host.querySelector('.runnable .run-out')!;
+    expect(out.textContent).toContain('Setting up torch, then running again…');
+    expect(out.textContent).not.toContain('Traceback');
+  });
+
   it('a waiting block shows "waiting…" and no Stop', () => {
     const runs: CodeRuns = {
       ...fakeRuns(),
-      live: (_m, i) => ({ status: i === 0 ? 'waiting' : 'running', outputs: [], installs: [], preparing: [], installFailed: [] }),
+      live: (_m, i) => ({ status: i === 0 ? 'waiting' : 'running', outputs: [], installs: [], preparing: [], installFailed: [], settingUp: [], held: [] }),
     };
     const host = mount(<CodeRunsContext.Provider value={runs}><TeacherMessage id="m1" content={content} /></CodeRunsContext.Provider>);
     const [waiting, running] = host.querySelectorAll('.runnable');

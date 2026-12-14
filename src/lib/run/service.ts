@@ -289,7 +289,7 @@ export function createRunService(deps: {
         const t = await retryTarget(job, s, a.error);
         if (t && staticFailed.has(t.pkg)) push({ type: 'install_failed', pkg: t.pkg, message: staticFailed.get(t.pkg)! });
         else if (t) {
-          push({ type: 'preparing', pkgs: [t.pkg] });
+          push({ type: 'preparing', pkgs: [t.pkg], afterError: true });
           const [r] = await install(lessonId, [t.pkg], t.reason, job);
           job.check();
           if (r.ok) {

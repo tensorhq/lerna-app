@@ -86,6 +86,59 @@ describe('useCodeRuns', () => {
     expect(cell.durationMs).toBe(12);
   });
 
+  it('installing after an error hides the first traceback and says it will run again', async () => {
+    let ctl!: ReadableStreamDefaultController<Uint8Array>;
+    const body = new ReadableStream<Uint8Array>({ start(c) { ctl = c; } });
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (url.endsWith('/env') ? Response.json({ env: null }) : new Response(body, { status: 200 }))));
+    const h = mountHook([], noLesson);
+    const ref = { kind: 'lesson' as const, messageId: 'm1', index: 0 };
+    let result!: Promise<unknown>;
+    act(() => { result = h.current.run(ref, 'opt = torch.optim.SGD([], lr=0.1)'); });
+    await flush();
+    const err = { type: 'error', ename: 'NameError', evalue: "name 'torch' is not defined", traceback: 'Traceback…\nNameError' };
+    ctl.enqueue(enc.encode(frame(err)));
+    await flush();
+    expect(h.current.live('m1', 0)?.outputs).toEqual([err]);
+    ctl.enqueue(enc.encode(frame({ type: 'preparing', pkgs: ['torch'], afterError: true } as never)));
+    await flush();
+    expect(h.current.live('m1', 0)?.outputs).toEqual([]);
+    expect(h.current.live('m1', 0)?.settingUp).toEqual(['torch']);
+    ctl.enqueue(enc.encode(frame({ type: 'installed', pkg: 'torch', version: '2.15.0' } as never)));
+    ctl.enqueue(enc.encode(frame({ type: 'retry' })));
+    ctl.enqueue(enc.encode(frame({ type: 'stdout', text: 'ok\n' } as never)));
+    await flush();
+    expect(h.current.live('m1', 0)?.settingUp).toEqual([]);
+    expect(h.current.live('m1', 0)?.outputs).toEqual([{ type: 'stdout', text: 'ok\n' }]);
+    ctl.enqueue(enc.encode(frame({ type: 'done', status: 'ok', durationMs: 5, installs: [] } as never)));
+    ctl.close();
+    await act(async () => { await result; });
+    expect(h.current.cell('m1', 0)?.output).toEqual([{ type: 'stdout', text: 'ok\n' }]);
+  });
+
+  it('when that install fails, the original traceback comes back with the install error', async () => {
+    let ctl!: ReadableStreamDefaultController<Uint8Array>;
+    const body = new ReadableStream<Uint8Array>({ start(c) { ctl = c; } });
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (url.endsWith('/env') ? Response.json({ env: null }) : new Response(body, { status: 200 }))));
+    const h = mountHook([], noLesson);
+    const ref = { kind: 'lesson' as const, messageId: 'm1', index: 0 };
+    let result!: Promise<unknown>;
+    act(() => { result = h.current.run(ref, 'torch.zeros(1)'); });
+    await flush();
+    const err = { type: 'error', ename: 'NameError', evalue: "name 'torch' is not defined", traceback: 'Traceback…\nNameError' };
+    ctl.enqueue(enc.encode(frame(err)));
+    ctl.enqueue(enc.encode(frame({ type: 'preparing', pkgs: ['torch'], afterError: true } as never)));
+    ctl.enqueue(enc.encode(frame({ type: 'install_failed', pkg: 'torch', message: 'no wheel for this Python' } as never)));
+    await flush();
+    expect(h.current.live('m1', 0)?.settingUp).toEqual([]);
+    expect(h.current.live('m1', 0)?.outputs).toEqual([err]);
+    expect(h.current.live('m1', 0)?.installFailed).toEqual([{ pkg: 'torch', message: 'no wheel for this Python' }]);
+    ctl.enqueue(enc.encode(frame({ type: 'done', status: 'error', durationMs: 5, installs: [] } as never)));
+    ctl.close();
+    await act(async () => { await result; });
+    expect(h.current.live('m1', 0)?.outputs).toEqual([err]);
+    expect(h.current.live('m1', 0)?.installFailed).toHaveLength(1);
+  });
+
   it('a failed frame ends the run with its message and fix', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
       if (url.endsWith('/env')) return Response.json({ env: null });

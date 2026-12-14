@@ -148,6 +148,9 @@ function Runnable({ runs, run, index, original, children }: { runs: CodeRuns; ru
         </div>
 
         <div className="run-out">
+          {streaming && live.settingUp.length > 0 && (
+            <p className="run-note" aria-live="polite">Setting up {live.settingUp.join(', ')}, then running again…</p>
+          )}
           <RunOutputView outputs={outputs} status={status} />
           {live?.installFailed.map((f) => (
             <p key={f.pkg} className="run-failed">

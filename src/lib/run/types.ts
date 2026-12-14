@@ -31,7 +31,8 @@ export type RunEvent =
   | RunOutput
   | { type: 'queued' }
   | { type: 'retry' }
-  | { type: 'preparing'; pkgs: string[] }
+  /** `afterError`: installing what a failed attempt needed; the block runs again once it is in. */
+  | { type: 'preparing'; pkgs: string[]; afterError?: boolean }
   | { type: 'installed'; pkg: string; version: string | null }
   | { type: 'install_failed'; pkg: string; message: string }
   | { type: 'done'; status: CellStatus; durationMs: number; installs: Install[] }

@@ -14,6 +14,10 @@ export type LiveRun = {
   preparing: string[];
   installFailed: { pkg: string; message: string }[];
   failed?: { message: string; fix?: string };
+  /** Packages being installed after a failed attempt; the block runs again once they are in. */
+  settingUp: string[];
+  /** That failed attempt's output, kept out of sight unless the install fails too. */
+  held: RunOutput[];
 };
 
 export type RunResult = CellStatus | 'failed';
@@ -99,7 +103,7 @@ export function useCodeRuns(lessonId: string, cells: CellView[], lesson: LessonC
       setLives((all) => (all[k]?.seq === mySeq ? { ...all, [k]: { ...f(all[k]), seq: mySeq } } : all));
     setLives((all) => {
       const busy = Object.entries(all).some(([kk, l]) => kk !== k && l.status !== 'done');
-      return { ...all, [k]: { status: busy ? 'waiting' : 'running', outputs: [], installs: [], preparing: [], installFailed: [], seq: mySeq } };
+      return { ...all, [k]: { status: busy ? 'waiting' : 'running', outputs: [], installs: [], preparing: [], installFailed: [], settingUp: [], held: [], seq: mySeq } };
     });
     // The lesson's next waiting run (in Run order) is the one the server starts now.
     const finishLive = (keep: (l: LiveRun) => LiveRun | null) => setLives((all) => {
@@ -145,7 +149,9 @@ export function useCodeRuns(lessonId: string, cells: CellView[], lesson: LessonC
       switch (e.type) {
         case 'queued': update((l) => ({ ...l, status: 'waiting' })); break;
         case 'preparing':
-          update((l) => ({ ...l, status: 'preparing', preparing: [...new Set([...l.preparing, ...e.pkgs])] }));
+          // After a failed attempt: hide its traceback while the missing package installs.
+          if (e.afterError) update((l) => ({ ...l, status: 'preparing', settingUp: e.pkgs, held: l.outputs, outputs: [] }));
+          else update((l) => ({ ...l, status: 'preparing', preparing: [...new Set([...l.preparing, ...e.pkgs])] }));
           setPollTick((t) => t + 1);
           break;
         case 'installed':
@@ -156,15 +162,20 @@ export function useCodeRuns(lessonId: string, cells: CellView[], lesson: LessonC
           }));
           break;
         case 'install_failed':
-          update((l) => ({ ...l, preparing: l.preparing.filter((p) => p !== e.pkg), installFailed: [...l.installFailed, { pkg: e.pkg, message: e.message }] }));
+          // The original traceback comes back with the install error.
+          update((l) => ({
+            ...l, preparing: l.preparing.filter((p) => p !== e.pkg), installFailed: [...l.installFailed, { pkg: e.pkg, message: e.message }],
+            settingUp: [], outputs: l.held.length ? l.held : l.outputs, held: [],
+          }));
           break;
         case 'retry':
           outputs = [];
-          update((l) => ({ ...l, status: 'running', preparing: [], outputs: [] }));
+          update((l) => ({ ...l, status: 'running', preparing: [], outputs: [], settingUp: [], held: [] }));
           break;
         case 'done':
           result = e.status;
-          finishLive((l) => (l.installFailed.length ? { ...l, status: 'done', preparing: [], outputs: [] } : null));
+          // An install failed: keep this run's output (the traceback) beside the install error.
+          finishLive((l) => (l.installFailed.length ? { ...l, status: 'done', preparing: [], settingUp: [] } : null));
           if (newest.current[k] === mySeq) patch(ref, { output: outputs, status: e.status, durationMs: e.durationMs, installs: e.installs, lastCode: code, ranAt: Date.now() });
           setPollTick((t) => t + 1);
           break;
