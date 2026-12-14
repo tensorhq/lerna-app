@@ -12,7 +12,7 @@ const nextConfig: NextConfig = {
   // - sharp/@img (~29 MB): only next/image optimization uses them, and Lerna doesn't.
   outputFileTracingExcludes: {
     '*': [
-      'src/**/*', 'docs/**/*', 'desktop/**/*', 'tests/**/*', 'spike/**/*', 'scripts/**/*', '.superpowers/**/*',
+      'src/**/*', 'docs/**/*', 'desktop/**/*', 'tests/**/*', 'spike/**/*', 'scripts/**/*', '.superpowers/**/*', 'site/**/*', '.github/**/*',
       '.git/**/*', 'README.md', 'AGENTS.md', 'LICENSE', 'tsconfig*.json', 'tsconfig.tsbuildinfo', 'vitest.config.ts',
       // Root files some route's dynamic paths trace (only the compiled config, in required-server-files, is used).
       'next.config.ts', 'package-lock.json',

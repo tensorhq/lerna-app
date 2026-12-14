@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lerna: learn anything, ask in the margin</title>
+  <meta name="description" content="Lerna is a Mac app that teaches you any topic step by step and lets you ask about any line in the margin without losing your place. It reads arXiv papers with you, runs the code, and turns every lesson into notes and a book. Free and open source; runs on your Claude Code subscription.">
+  <meta property="og:title" content="Lerna: learn anything, ask in the margin">
+  <meta property="og:description" content="A lesson with a plan, side questions in the margin, a coach for research papers, runnable code, and notes that become a book.">
+  <meta property="og:image" content="https://lerna.tensorhq.us/img/numpy.jpg">
+  <meta property="og:url" content="https://lerna.tensorhq.us/">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top">
+    <a class="wordmark" href="/" aria-label="Lerna home">Lerna</a>
+    <nav aria-label="Primary">
+      <a href="#features">Features</a>
+      <a href="#start">Get started</a>
+      <a href="https://github.com/tensorhq/lerna-app">GitHub</a>
+      <a class="btn small" href="https://github.com/tensorhq/lerna-app/releases/latest">Download</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="hero sheet" aria-labelledby="hero-title">
+      <div class="text">
+        <h1 id="hero-title">Learn anything with a plan, and ask about any line without losing your place.</h1>
+        <p class="lede">Tell Lerna what you want to learn. It lays out a plan and teaches it one step at a time. When a sentence stops you, <mark class="sweep">select it and ask in the margin</mark>. The answer appears beside the passage, and the lesson carries on from where you were.</p>
+        <div class="actions">
+          <a class="btn" href="https://github.com/tensorhq/lerna-app/releases/latest">Download for Mac</a>
+          <a class="btn ghost" href="https://github.com/tensorhq/lerna-app">View the source</a>
+        </div>
+        <p class="fine">Free and open source. For Macs with Apple silicon. Runs on your <a href="https://claude.com/claude-code">Claude Code</a> subscription.</p>
+      </div>
+      <aside class="note hero-note" aria-label="Margin note">
+        <p class="q">What happens to the lesson when I ask?</p>
+        <p>Nothing. The question stays out here with its answer, and the next step comes when you're ready for it.</p>
+      </aside>
+    </section>
+
+    <figure class="shot wide">
+      <img src="img/numpy.jpg" width="1800" height="1125" alt="A Lerna lesson on NumPy broadcasting. The phrase 'virtually stretching the smaller one' is highlighted, and a side question about it is answered in a note in the right margin.">
+    </figure>
+
+    <section id="features" class="features" aria-label="What Lerna does">
+
+      <article class="feature sheet">
+        <div class="text">
+          <h2>A plan, then one step at a time</h2>
+          <p>Name a topic, like Bayesian inference, Rust lifetimes or how vaccines are tested. Lerna writes a short outline you can edit, then teaches each step with examples and a quick check, <mark>and only moves on when the step is done</mark>.</p>
+        </div>
+        <aside class="note">
+          <p class="q">Studying for an exam?</p>
+          <p>Ask for the topics on the syllabus. The plan keeps you from skipping the parts you'd rather avoid.</p>
+        </aside>
+      </article>
+
+      <article class="feature sheet">
+        <div class="text">
+          <h2>Side questions in the margin</h2>
+          <p>Any passage can start a side question. The answer is pinned next to the words you asked about, with room to follow up. <mark>The main lesson never changes course</mark> because of what you asked on the side, so you can be curious without getting lost.</p>
+        </div>
+        <aside class="note">
+          <p class="q">Stopped by a term you've never seen?</p>
+          <p>Ask about it right there, read the short answer, and keep going. It's filed with your notes for later.</p>
+        </aside>
+      </article>
+
+      <article class="feature sheet">
+        <div class="text">
+          <h2>Read research papers with a coach</h2>
+          <p>Paste an arXiv link. The real PDF opens beside Lerna, which guides you through three passes: skim for the problem and the claim, grasp the central idea, then dig into the parts you choose. <mark>Every reference is a link that jumps to the exact passage</mark> in the paper, and you can ask about any line of the PDF.</p>
+        </div>
+        <aside class="note">
+          <p class="q">A paper you keep meaning to read?</p>
+          <p>Lerna tells you where to look and what to look for, asks what you found, and says “just explain it” whenever you'd rather be told.</p>
+        </aside>
+      </article>
+
+      <figure class="shot">
+        <img src="img/paper.jpg" width="1800" height="1125" loading="lazy" alt="Reading 'Attention Is All You Need' in Lerna. The PDF is on the left with a highlighted passage and a side question beside it; Lerna's first reading step is on the right with links into the paper.">
+      </figure>
+
+      <article class="feature sheet">
+        <div class="text">
+          <h2>Run the examples</h2>
+          <p>Python in a lesson comes with a Run button. Edit a block, run it, see the output under it. Lerna sets up a separate environment for each lesson and <mark>installs what the code imports</mark>, so NumPy, pandas or PyTorch just work.</p>
+        </div>
+        <aside class="note">
+          <p class="q">Learning a new library?</p>
+          <p>Change the example, break it, run it again. Lerna sees what you ran and can explain an error in the next step.</p>
+        </aside>
+      </article>
+
+      <figure class="shot">
+        <img src="img/run.jpg" width="1520" height="720" loading="lazy" alt="A Python code block in a Lerna lesson with its output printed underneath, and a note that NumPy was set up automatically.">
+      </figure>
+
+      <article class="feature sheet">
+        <div class="text">
+          <h2>Notes that become a book</h2>
+          <p>While you learn, Lerna writes notes for every step, with your side questions in the margin. Each lesson becomes a chapter with key ideas and review questions, and a paper gets “Paper at a glance”: the problem, the central idea, the evidence and the open questions. <mark>Export a book as a typeset PDF</mark>, code and all.</p>
+        </div>
+        <aside class="note">
+          <p class="q">Reviewing a week later?</p>
+          <p>The notes are written from what you actually learned, not copied from the source, and the review questions lean on what you asked about.</p>
+        </aside>
+      </article>
+
+      <div class="pair">
+        <figure class="shot">
+          <img src="img/notes.jpg" width="1800" height="1125" loading="lazy" alt="Lerna's notes for a paper: 'Paper at a glance' with the citation, the problem, the central idea, the evidence and the limitations.">
+          <figcaption>Notes for a paper, written as you read it.</figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="img/pdf.jpg" width="1400" height="1350" loading="lazy" alt="A page of an exported Lerna book: a chapter on NumPy broadcasting with syntax-highlighted code and a side question printed in the margin.">
+          <figcaption>A page of an exported book.</figcaption>
+        </figure>
+      </div>
+
+      <article class="feature sheet">
+        <div class="text">
+          <h2>Lessons about your own code</h2>
+          <p>Attach a project folder and Lerna can read it, so lessons use your real files instead of made-up examples. Folders are read-only unless you allow edits for one, keys and secret files stay closed, and <mark>nothing is ever deleted or run behind your back</mark>.</p>
+        </div>
+        <aside class="note">
+          <p class="q">New to a codebase?</p>
+          <p>Ask for a tour of how a request moves through it, grounded in the files you'll actually be changing.</p>
+        </aside>
+      </article>
+
+      <article class="feature sheet">
+        <div class="text">
+          <h2>Use a server of yours</h2>
+          <p>Lerna can run Claude and your code on another machine over SSH, such as a desktop with a GPU. <mark>Your lessons, notes and books stay on your Mac</mark>; only the work goes to the server.</p>
+        </div>
+        <aside class="note">
+          <p class="q">Training something heavier than a laptop can handle?</p>
+          <p>Run the lesson's code where the GPU is, and keep reading on the couch.</p>
+        </aside>
+      </article>
+    </section>
+
+    <section id="start" class="start sheet" aria-labelledby="start-title">
+      <div class="text">
+        <h2 id="start-title">Get started</h2>
+        <ol class="steps">
+          <li>Install <a href="https://claude.com/claude-code">Claude Code</a> and sign in once by running <code>claude</code> in Terminal. Lerna works through it, on your Claude subscription, so there's no separate account or API key.</li>
+          <li><a href="https://github.com/tensorhq/lerna-app/releases/latest">Download Lerna</a>, open the disk image and drag Lerna to Applications. It's signed and notarized by Apple, so it opens like any other app.</li>
+          <li>Type what you want to learn, or paste an arXiv link, and start.</li>
+        </ol>
+        <p>To run code in lessons, also install <a href="https://docs.astral.sh/uv/">uv</a>. Lerna checks for it the first time you press Run.</p>
+      </div>
+      <aside class="note">
+        <p class="q">Where does my data go?</p>
+        <p>Your lessons, notes and books live in a folder on your Mac. Lerna has no servers of its own; the only outside calls are Claude's and, for papers, arXiv's.</p>
+      </aside>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p>Lerna is open source under the <a href="https://github.com/tensorhq/lerna-app/blob/main/LICENSE">MIT license</a>. Made by Tensor LLC.</p>
+    <p><a href="https://github.com/tensorhq/lerna-app">Source on GitHub</a> <span aria-hidden="true">/</span> <a href="https://github.com/tensorhq/lerna-app/issues">Report a problem</a></p>
+  </footer>
+</body>
+</html>

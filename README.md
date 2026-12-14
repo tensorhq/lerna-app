@@ -101,6 +101,10 @@ On-track eval (calls the real `claude` CLI, uses a temp `LERNA_HOME`; a handful 
 npx tsx scripts/eval-on-track.ts
 ```
 
+## Website
+
+The page at [lerna.tensorhq.us](https://lerna.tensorhq.us) lives in `site/` (plain HTML and CSS) and is published to GitHub Pages by `.github/workflows/pages.yml` on every push to `main` that changes it.
+
 ## License
 
 [MIT](LICENSE)
