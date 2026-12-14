@@ -1,0 +1,143 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 860" role="img" aria-labelledby="t d">
+  <title id="t">A family learning with Lerna on a home server</title>
+  <desc id="d">Inside a house, four laptops connect to one home server. A seven-year-old learns about dinosaurs, a ten-year-old learns fractions, a teenager learns Python, and a parent reads a research paper. Each laptop keeps its own lessons; the server runs Claude Code and the model.</desc>
+  <defs>
+    <style>
+      .ink { stroke: #1e2330; stroke-width: 3; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+      .thin { stroke: #1e2330; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+      .paper { fill: #fafaf7; }
+      .screen { fill: #fdfbf6; stroke: #1e2330; stroke-width: 3; }
+      .line { fill: #cfd3dc; }
+      .mark { fill: #f5ce5a; }
+      .note { fill: #ffffff; stroke: #56627a; stroke-width: 1.5; }
+      .pencil { stroke: #56627a; stroke-width: 1.5; fill: none; }
+      .link { stroke: #56627a; stroke-width: 2.5; fill: none; stroke-dasharray: 2 9; stroke-linecap: round; }
+      .skin1 { fill: #f2c9a5; } .skin2 { fill: #c98f65; } .skin3 { fill: #8d5a3b; } .skin4 { fill: #e7b48f; }
+      .shirtA { fill: #7fa2c9; } .shirtB { fill: #e58c6a; } .shirtC { fill: #8fb39a; } .shirtD { fill: #b49ac9; }
+      .hair { fill: #2c2622; }
+      .label { font: 500 25px 'Newsreader', Georgia, serif; fill: #1e2330; }
+      .sub { font: italic 20px 'Newsreader', Georgia, serif; fill: #56627a; }
+      .tiny { font: 600 13px 'Newsreader', Georgia, serif; fill: #1e2330; }
+      .code1 { fill: #cf222e; } .code2 { fill: #0550ae; } .code3 { fill: #8250df; }
+    </style>
+  </defs>
+
+  <!-- The house -->
+  <path class="ink" d="M70 262 L600 40 L1130 262" />
+  <path class="ink" d="M890 162 L890 82 L948 82 L948 186" />
+  <path class="thin" d="M74 262 L74 836 M1126 262 L1126 836" opacity=".35" />
+  <path class="ink" d="M40 836 L1160 836" />
+
+  <!-- Links from each laptop to the server -->
+  <path class="link" d="M330 360 C 420 360, 440 420, 528 430" />
+  <path class="link" d="M330 668 C 430 668, 440 520, 528 500" />
+  <path class="link" d="M870 360 C 780 360, 760 420, 672 430" />
+  <path class="link" d="M870 668 C 770 668, 760 520, 672 500" />
+
+  <!-- Home server -->
+  <g transform="translate(540 330)">
+    <rect x="0" y="0" width="120" height="230" rx="12" class="paper" stroke="#1e2330" stroke-width="3" />
+    <path class="thin" d="M18 40 H102 M18 66 H102 M18 92 H102" />
+    <circle cx="26" cy="128" r="6" class="mark" stroke="#1e2330" stroke-width="2" />
+    <circle cx="46" cy="128" r="6" fill="#8fb39a" stroke="#1e2330" stroke-width="2" />
+    <rect x="10" y="160" width="100" height="50" rx="6" fill="#eef0f4" stroke="#1e2330" stroke-width="2" />
+    <text x="60" y="181" class="tiny" text-anchor="middle" style="font-size:12px">Claude Code</text>
+    <text x="60" y="199" class="tiny" text-anchor="middle" style="font-size:12px">+ your model</text>
+  </g>
+  <text x="600" y="612" class="label" text-anchor="middle">Home server</text>
+  <text x="600" y="640" class="sub" text-anchor="middle">does the thinking</text>
+
+  <!-- Laptop helper: screen 210x130 at (x,y), base below. Each person sits behind their laptop. -->
+
+  <!-- 1. Age 7: dinosaurs (top left) -->
+  <g transform="translate(120 290)">
+    <circle cx="105" cy="-26" r="27" class="skin1" />
+    <path class="hair" d="M78 -30 C 80 -62, 132 -62, 132 -30 C 120 -44, 96 -44, 78 -30 Z" />
+    <path class="shirtA" d="M54 6 C 58 -20, 152 -20, 156 6 Z" />
+    <rect x="0" y="0" width="210" height="130" rx="9" class="screen" />
+    <rect x="16" y="16" width="110" height="9" rx="4" fill="#1e2330" />
+    <rect x="16" y="36" width="118" height="7" rx="3.5" class="line" />
+    <rect x="16" y="51" width="70" height="7" rx="3.5" class="mark" />
+    <rect x="16" y="66" width="104" height="7" rx="3.5" class="line" />
+    <!-- a small dinosaur -->
+    <path class="thin" fill="#8fb39a" d="M20 106 Q30 100 44 98 Q52 90 66 92 Q74 92 80 96 Q84 84 88 76 Q92 70 97 72 Q100 76 96 78 Q92 86 90 98 Q90 106 84 108 L84 116 L78 116 L77 108 L58 108 L57 116 L51 116 L50 108 Q36 110 20 106 Z" />
+    <rect x="148" y="40" width="48" height="44" rx="5" class="note" />
+    <path class="pencil" d="M92 54 H146 M156 52 H188 M156 62 H184 M156 72 H178" />
+    <path class="ink" d="M-14 130 H224 L210 146 H0 Z" fill="#e6e3da" />
+  </g>
+  <text x="225" y="476" class="label" text-anchor="middle">Why dinosaurs got so big</text>
+  <text x="225" y="503" class="sub" text-anchor="middle">age 7</text>
+
+  <!-- 2. Age 10: fractions (bottom left) -->
+  <g transform="translate(120 600)">
+    <circle cx="105" cy="-24" r="25" class="skin3" />
+    <path class="hair" d="M80 -26 C 80 -58, 130 -58, 130 -26 C 128 -40, 84 -40, 80 -26 Z" />
+    <path class="shirtB" d="M56 6 C 60 -20, 150 -20, 154 6 Z" />
+    <rect x="0" y="0" width="210" height="130" rx="9" class="screen" />
+    <rect x="16" y="16" width="90" height="9" rx="4" fill="#1e2330" />
+    <rect x="16" y="36" width="120" height="7" rx="3.5" class="line" />
+    <rect x="16" y="51" width="96" height="7" rx="3.5" class="line" />
+    <!-- a pizza cut in eighths, three shaded -->
+    <circle cx="52" cy="96" r="24" fill="#fdfbf6" stroke="#1e2330" stroke-width="2" />
+    <path class="mark" d="M52 96 L52 72 A24 24 0 0 1 75 96 Z" />
+    <path class="mark" d="M52 96 L75 96 A24 24 0 0 1 69 113 Z" />
+    <path class="thin" d="M52 72 V120 M28 96 H76 M35 79 L69 113 M69 79 L35 113" />
+    <text x="96" y="104" class="tiny" style="font-size:20px">3/8</text>
+    <rect x="148" y="40" width="48" height="44" rx="5" class="note" />
+    <path class="pencil" d="M112 55 H146 M156 52 H188 M156 62 H182 M156 72 H174" />
+    <path class="ink" d="M-14 130 H224 L210 146 H0 Z" fill="#e6e3da" />
+  </g>
+  <text x="225" y="790" class="label" text-anchor="middle">Fractions with pizza</text>
+  <text x="225" y="817" class="sub" text-anchor="middle">age 10</text>
+
+  <!-- 3. Teenager: Python (top right) -->
+  <g transform="translate(870 290)">
+    <circle cx="105" cy="-30" r="28" class="skin2" />
+    <path class="hair" d="M76 -34 C 72 -70, 138 -72, 134 -30 C 132 -48, 118 -54, 104 -52 C 92 -52, 80 -46, 76 -34 Z" />
+    <path class="shirtC" d="M50 6 C 54 -20, 156 -20, 160 6 Z" />
+    <rect x="0" y="0" width="210" height="130" rx="9" class="screen" />
+    <rect x="16" y="16" width="70" height="9" rx="4" fill="#1e2330" />
+    <rect x="16" y="34" width="122" height="62" rx="5" fill="#f3f1ea" />
+    <rect x="24" y="44" width="22" height="6" rx="3" class="code1" />
+    <rect x="50" y="44" width="40" height="6" rx="3" class="code3" />
+    <rect x="34" y="57" width="30" height="6" rx="3" class="code1" />
+    <rect x="68" y="57" width="44" height="6" rx="3" class="line" />
+    <rect x="34" y="70" width="16" height="6" rx="3" class="code2" />
+    <rect x="54" y="70" width="52" height="6" rx="3" class="line" />
+    <path d="M22 106 l7 4 -7 4 z" fill="#b5441b" />
+    <rect x="34" y="106" width="22" height="7" rx="3" fill="#1e2330" opacity=".75" />
+    <rect x="148" y="40" width="48" height="44" rx="5" class="note" />
+    <path class="pencil" d="M138 60 H146 M156 52 H188 M156 62 H180 M156 72 H186" />
+    <path class="ink" d="M-14 130 H224 L210 146 H0 Z" fill="#e6e3da" />
+  </g>
+  <text x="975" y="476" class="label" text-anchor="middle">Python, with runnable code</text>
+  <text x="975" y="503" class="sub" text-anchor="middle">age 14</text>
+
+  <!-- 4. Parent: a research paper (bottom right) -->
+  <g transform="translate(870 600)">
+    <circle cx="105" cy="-28" r="27" class="skin4" />
+    <path class="hair" d="M76 -26 C 70 -66, 140 -66, 134 -26 C 134 -8, 138 4, 140 10 C 130 -6, 128 -34, 104 -42 C 86 -36, 80 -16, 70 8 C 74 -4, 76 -14, 76 -26 Z" />
+    <path class="shirtD" d="M52 6 C 56 -20, 154 -20, 158 6 Z" />
+    <rect x="0" y="0" width="210" height="130" rx="9" class="screen" />
+    <!-- PDF page on the left, Lerna's column on the right -->
+    <rect x="14" y="14" width="96" height="104" rx="3" fill="#ffffff" stroke="#cfd3dc" stroke-width="1.5" />
+    <rect x="24" y="24" width="60" height="6" rx="3" fill="#1e2330" />
+    <rect x="24" y="38" width="76" height="4" rx="2" class="line" />
+    <rect x="24" y="48" width="76" height="4" rx="2" class="line" />
+    <rect x="24" y="58" width="44" height="5" rx="2" class="mark" />
+    <rect x="24" y="68" width="76" height="4" rx="2" class="line" />
+    <rect x="24" y="78" width="70" height="4" rx="2" class="line" />
+    <rect x="24" y="88" width="76" height="4" rx="2" class="line" />
+    <rect x="24" y="98" width="52" height="4" rx="2" class="line" />
+    <rect x="122" y="14" width="74" height="104" rx="3" fill="#f3f1ea" />
+    <rect x="130" y="24" width="50" height="6" rx="3" fill="#1e2330" />
+    <rect x="130" y="40" width="58" height="4" rx="2" class="line" />
+    <rect x="130" y="50" width="40" height="4" rx="2" fill="#b5441b" opacity=".7" />
+    <rect x="130" y="60" width="54" height="4" rx="2" class="line" />
+    <rect x="130" y="70" width="46" height="4" rx="2" class="line" />
+    <path class="pencil" d="M70 60 C 100 60, 104 50, 128 51" />
+    <path class="ink" d="M-14 130 H224 L210 146 H0 Z" fill="#e6e3da" />
+  </g>
+  <text x="975" y="790" class="label" text-anchor="middle">A research paper</text>
+  <text x="975" y="817" class="sub" text-anchor="middle">a parent</text>
+</svg>
