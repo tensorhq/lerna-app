@@ -1,143 +1,197 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 860" role="img" aria-labelledby="t d">
-  <title id="t">A family learning with Lerna on a home server</title>
-  <desc id="d">Inside a house, four laptops connect to one home server. A seven-year-old learns about dinosaurs, a ten-year-old learns fractions, a teenager learns Python, and a parent reads a research paper. Each laptop keeps its own lessons; the server runs Claude Code and the model.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 880" role="img" aria-labelledby="t d">
+  <title id="t">An evening at home: the family learns with Lerna on one home server</title>
+  <desc id="d">A cutaway of a house at night, each person on a silver laptop. Upstairs, a seven-year-old learns history on the bed under a pyramids poster, and a fourteen-year-old applies machine learning to cancer research at a desk with a microscope and a paper pinned on the wall. Downstairs, a ten-year-old learns machine learning basics at the kitchen table beside a chalkboard with a small neural network, and a parent does research and writes code in an armchair by the bookshelf. Golden threads run from every laptop to a small server under the stairs, where a cat is asleep.</desc>
   <defs>
+    <filter id="rough" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="n" />
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="3.2" xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+    <filter id="wash" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.012" numOctaves="3" seed="11" result="n" />
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="14" xChannelSelector="R" yChannelSelector="G" result="d" />
+      <feGaussianBlur in="d" stdDeviation="1.4" />
+    </filter>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="6" result="b" />
+      <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+    </filter>
+    <radialGradient id="lamp" cx="50%" cy="0%" r="100%">
+      <stop offset="0" stop-color="#f5ce5a" stop-opacity=".55" />
+      <stop offset="1" stop-color="#f5ce5a" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="screenglow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#fff4c4" stop-opacity=".9" />
+      <stop offset="1" stop-color="#fff4c4" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="sky" cx="50%" cy="40%" r="60%">
+      <stop offset="0" stop-color="#dfe6f1" />
+      <stop offset="1" stop-color="#dfe6f1" stop-opacity="0" />
+    </radialGradient>
     <style>
-      .ink { stroke: #1e2330; stroke-width: 3; fill: none; stroke-linecap: round; stroke-linejoin: round; }
-      .thin { stroke: #1e2330; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
-      .paper { fill: #fafaf7; }
-      .screen { fill: #fdfbf6; stroke: #1e2330; stroke-width: 3; }
-      .line { fill: #cfd3dc; }
-      .mark { fill: #f5ce5a; }
-      .note { fill: #ffffff; stroke: #56627a; stroke-width: 1.5; }
-      .pencil { stroke: #56627a; stroke-width: 1.5; fill: none; }
-      .link { stroke: #56627a; stroke-width: 2.5; fill: none; stroke-dasharray: 2 9; stroke-linecap: round; }
-      .skin1 { fill: #f2c9a5; } .skin2 { fill: #c98f65; } .skin3 { fill: #8d5a3b; } .skin4 { fill: #e7b48f; }
-      .shirtA { fill: #7fa2c9; } .shirtB { fill: #e58c6a; } .shirtC { fill: #8fb39a; } .shirtD { fill: #b49ac9; }
-      .hair { fill: #2c2622; }
-      .label { font: 500 25px 'Newsreader', Georgia, serif; fill: #1e2330; }
-      .sub { font: italic 20px 'Newsreader', Georgia, serif; fill: #56627a; }
-      .tiny { font: 600 13px 'Newsreader', Georgia, serif; fill: #1e2330; }
-      .code1 { fill: #cf222e; } .code2 { fill: #0550ae; } .code3 { fill: #8250df; }
+      .ink { stroke: #1e2330; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+      .w3 { stroke-width: 3; } .w2 { stroke-width: 2; } .w4 { stroke-width: 4.5; }
+      .limb { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+      .thread { fill: none; stroke: #e9b52c; stroke-width: 2.6; stroke-linecap: round; opacity: .9; }
+      .cap { font: italic 21px 'Newsreader', Georgia, serif; fill: #56627a; }
+      .chalk { font: 600 22px 'Newsreader', Georgia, serif; fill: #f4f1e6; }
     </style>
   </defs>
 
-  <!-- The house -->
-  <path class="ink" d="M70 262 L600 40 L1130 262" />
-  <path class="ink" d="M890 162 L890 82 L948 82 L948 186" />
-  <path class="thin" d="M74 262 L74 836 M1126 262 L1126 836" opacity=".35" />
-  <path class="ink" d="M40 836 L1160 836" />
-
-  <!-- Links from each laptop to the server -->
-  <path class="link" d="M330 360 C 420 360, 440 420, 528 430" />
-  <path class="link" d="M330 668 C 430 668, 440 520, 528 500" />
-  <path class="link" d="M870 360 C 780 360, 760 420, 672 430" />
-  <path class="link" d="M870 668 C 770 668, 760 520, 672 500" />
-
-  <!-- Home server -->
-  <g transform="translate(540 330)">
-    <rect x="0" y="0" width="120" height="230" rx="12" class="paper" stroke="#1e2330" stroke-width="3" />
-    <path class="thin" d="M18 40 H102 M18 66 H102 M18 92 H102" />
-    <circle cx="26" cy="128" r="6" class="mark" stroke="#1e2330" stroke-width="2" />
-    <circle cx="46" cy="128" r="6" fill="#8fb39a" stroke="#1e2330" stroke-width="2" />
-    <rect x="10" y="160" width="100" height="50" rx="6" fill="#eef0f4" stroke="#1e2330" stroke-width="2" />
-    <text x="60" y="181" class="tiny" text-anchor="middle" style="font-size:12px">Claude Code</text>
-    <text x="60" y="199" class="tiny" text-anchor="middle" style="font-size:12px">+ your model</text>
+  <!-- Night sky, moon and stars -->
+  <ellipse cx="600" cy="360" rx="600" ry="420" fill="url(#sky)" />
+  <g filter="url(#rough)">
+    <path d="M1010 118 a42 42 0 1 0 34 66 a34 34 0 1 1 -34 -66 z" fill="#f5ce5a" opacity=".9" />
   </g>
-  <text x="600" y="612" class="label" text-anchor="middle">Home server</text>
-  <text x="600" y="640" class="sub" text-anchor="middle">does the thinking</text>
-
-  <!-- Laptop helper: screen 210x130 at (x,y), base below. Each person sits behind their laptop. -->
-
-  <!-- 1. Age 7: dinosaurs (top left) -->
-  <g transform="translate(120 290)">
-    <circle cx="105" cy="-26" r="27" class="skin1" />
-    <path class="hair" d="M78 -30 C 80 -62, 132 -62, 132 -30 C 120 -44, 96 -44, 78 -30 Z" />
-    <path class="shirtA" d="M54 6 C 58 -20, 152 -20, 156 6 Z" />
-    <rect x="0" y="0" width="210" height="130" rx="9" class="screen" />
-    <rect x="16" y="16" width="110" height="9" rx="4" fill="#1e2330" />
-    <rect x="16" y="36" width="118" height="7" rx="3.5" class="line" />
-    <rect x="16" y="51" width="70" height="7" rx="3.5" class="mark" />
-    <rect x="16" y="66" width="104" height="7" rx="3.5" class="line" />
-    <!-- a small dinosaur -->
-    <path class="thin" fill="#8fb39a" d="M20 106 Q30 100 44 98 Q52 90 66 92 Q74 92 80 96 Q84 84 88 76 Q92 70 97 72 Q100 76 96 78 Q92 86 90 98 Q90 106 84 108 L84 116 L78 116 L77 108 L58 108 L57 116 L51 116 L50 108 Q36 110 20 106 Z" />
-    <rect x="148" y="40" width="48" height="44" rx="5" class="note" />
-    <path class="pencil" d="M92 54 H146 M156 52 H188 M156 62 H184 M156 72 H178" />
-    <path class="ink" d="M-14 130 H224 L210 146 H0 Z" fill="#e6e3da" />
+  <g fill="#56627a" opacity=".55">
+    <circle cx="190" cy="120" r="2.4" /><circle cx="280" cy="64" r="1.8" /><circle cx="900" cy="70" r="2.2" />
+    <circle cx="1120" cy="240" r="1.8" /><circle cx="120" cy="230" r="1.6" /><circle cx="760" cy="40" r="1.6" />
   </g>
-  <text x="225" y="476" class="label" text-anchor="middle">Why dinosaurs got so big</text>
-  <text x="225" y="503" class="sub" text-anchor="middle">age 7</text>
 
-  <!-- 2. Age 10: fractions (bottom left) -->
-  <g transform="translate(120 600)">
-    <circle cx="105" cy="-24" r="25" class="skin3" />
-    <path class="hair" d="M80 -26 C 80 -58, 130 -58, 130 -26 C 128 -40, 84 -40, 80 -26 Z" />
-    <path class="shirtB" d="M56 6 C 60 -20, 150 -20, 154 6 Z" />
-    <rect x="0" y="0" width="210" height="130" rx="9" class="screen" />
-    <rect x="16" y="16" width="90" height="9" rx="4" fill="#1e2330" />
-    <rect x="16" y="36" width="120" height="7" rx="3.5" class="line" />
-    <rect x="16" y="51" width="96" height="7" rx="3.5" class="line" />
-    <!-- a pizza cut in eighths, three shaded -->
-    <circle cx="52" cy="96" r="24" fill="#fdfbf6" stroke="#1e2330" stroke-width="2" />
-    <path class="mark" d="M52 96 L52 72 A24 24 0 0 1 75 96 Z" />
-    <path class="mark" d="M52 96 L75 96 A24 24 0 0 1 69 113 Z" />
-    <path class="thin" d="M52 72 V120 M28 96 H76 M35 79 L69 113 M69 79 L35 113" />
-    <text x="96" y="104" class="tiny" style="font-size:20px">3/8</text>
-    <rect x="148" y="40" width="48" height="44" rx="5" class="note" />
-    <path class="pencil" d="M112 55 H146 M156 52 H188 M156 62 H182 M156 72 H174" />
-    <path class="ink" d="M-14 130 H224 L210 146 H0 Z" fill="#e6e3da" />
+  <!-- Room washes (watercolor) -->
+  <g filter="url(#wash)" opacity=".95">
+    <rect x="132" y="300" width="462" height="236" fill="#dfe7f1" />
+    <rect x="606" y="300" width="462" height="236" fill="#e2ebdd" />
+    <rect x="132" y="548" width="372" height="252" fill="#f6eccd" />
+    <rect x="510" y="548" width="186" height="252" fill="#ece6dc" />
+    <rect x="702" y="548" width="366" height="252" fill="#ebe3f0" />
+    <path d="M110 300 L600 78 L1090 300 Z" fill="#e9d8c6" />
   </g>
-  <text x="225" y="790" class="label" text-anchor="middle">Fractions with pizza</text>
-  <text x="225" y="817" class="sub" text-anchor="middle">age 10</text>
 
-  <!-- 3. Teenager: Python (top right) -->
-  <g transform="translate(870 290)">
-    <circle cx="105" cy="-30" r="28" class="skin2" />
-    <path class="hair" d="M76 -34 C 72 -70, 138 -72, 134 -30 C 132 -48, 118 -54, 104 -52 C 92 -52, 80 -46, 76 -34 Z" />
-    <path class="shirtC" d="M50 6 C 54 -20, 156 -20, 160 6 Z" />
-    <rect x="0" y="0" width="210" height="130" rx="9" class="screen" />
-    <rect x="16" y="16" width="70" height="9" rx="4" fill="#1e2330" />
-    <rect x="16" y="34" width="122" height="62" rx="5" fill="#f3f1ea" />
-    <rect x="24" y="44" width="22" height="6" rx="3" class="code1" />
-    <rect x="50" y="44" width="40" height="6" rx="3" class="code3" />
-    <rect x="34" y="57" width="30" height="6" rx="3" class="code1" />
-    <rect x="68" y="57" width="44" height="6" rx="3" class="line" />
-    <rect x="34" y="70" width="16" height="6" rx="3" class="code2" />
-    <rect x="54" y="70" width="52" height="6" rx="3" class="line" />
-    <path d="M22 106 l7 4 -7 4 z" fill="#b5441b" />
-    <rect x="34" y="106" width="22" height="7" rx="3" fill="#1e2330" opacity=".75" />
-    <rect x="148" y="40" width="48" height="44" rx="5" class="note" />
-    <path class="pencil" d="M138 60 H146 M156 52 H188 M156 62 H180 M156 72 H186" />
-    <path class="ink" d="M-14 130 H224 L210 146 H0 Z" fill="#e6e3da" />
-  </g>
-  <text x="975" y="476" class="label" text-anchor="middle">Python, with runnable code</text>
-  <text x="975" y="503" class="sub" text-anchor="middle">age 14</text>
+  <!-- Lamplight -->
+  <path d="M262 626 L196 800 L328 800 Z" fill="url(#lamp)" />
+  <path d="M1006 468 L948 532 L1064 532 Z" fill="url(#lamp)" />
+  <path d="M968 612 L900 800 L1040 800 Z" fill="url(#lamp)" />
 
-  <!-- 4. Parent: a research paper (bottom right) -->
-  <g transform="translate(870 600)">
-    <circle cx="105" cy="-28" r="27" class="skin4" />
-    <path class="hair" d="M76 -26 C 70 -66, 140 -66, 134 -26 C 134 -8, 138 4, 140 10 C 130 -6, 128 -34, 104 -42 C 86 -36, 80 -16, 70 8 C 74 -4, 76 -14, 76 -26 Z" />
-    <path class="shirtD" d="M52 6 C 56 -20, 154 -20, 158 6 Z" />
-    <rect x="0" y="0" width="210" height="130" rx="9" class="screen" />
-    <!-- PDF page on the left, Lerna's column on the right -->
-    <rect x="14" y="14" width="96" height="104" rx="3" fill="#ffffff" stroke="#cfd3dc" stroke-width="1.5" />
-    <rect x="24" y="24" width="60" height="6" rx="3" fill="#1e2330" />
-    <rect x="24" y="38" width="76" height="4" rx="2" class="line" />
-    <rect x="24" y="48" width="76" height="4" rx="2" class="line" />
-    <rect x="24" y="58" width="44" height="5" rx="2" class="mark" />
-    <rect x="24" y="68" width="76" height="4" rx="2" class="line" />
-    <rect x="24" y="78" width="70" height="4" rx="2" class="line" />
-    <rect x="24" y="88" width="76" height="4" rx="2" class="line" />
-    <rect x="24" y="98" width="52" height="4" rx="2" class="line" />
-    <rect x="122" y="14" width="74" height="104" rx="3" fill="#f3f1ea" />
-    <rect x="130" y="24" width="50" height="6" rx="3" fill="#1e2330" />
-    <rect x="130" y="40" width="58" height="4" rx="2" class="line" />
-    <rect x="130" y="50" width="40" height="4" rx="2" fill="#b5441b" opacity=".7" />
-    <rect x="130" y="60" width="54" height="4" rx="2" class="line" />
-    <rect x="130" y="70" width="46" height="4" rx="2" class="line" />
-    <path class="pencil" d="M70 60 C 100 60, 104 50, 128 51" />
-    <path class="ink" d="M-14 130 H224 L210 146 H0 Z" fill="#e6e3da" />
+  <!-- The house: roof, walls, floors, chimney and its smoke, stairs -->
+  <g filter="url(#rough)">
+    <path class="ink w4" d="M96 304 L600 74 L1104 304" />
+    <path class="ink w3" d="M890 168 L890 100 L944 100 L944 194" />
+    <path class="ink w2" d="M918 86 c -16 -14, 14 -24, -2 -40 c -14 -14, 10 -22, 4 -36" opacity=".45" />
+    <path class="ink w4" d="M126 300 L126 806 M1074 300 L1074 806" />
+    <path class="ink w4" d="M126 300 L1074 300" />
+    <path class="ink w4" d="M126 542 L1074 542" />
+    <path class="ink w4" d="M60 806 L1140 806" />
+    <path class="ink w3" d="M600 300 L600 542" />
+    <path class="ink w3" d="M506 542 L506 806 M700 542 L700 640" />
+    <path class="ink w3" d="M512 806 L512 780 L540 780 L540 752 L568 752 L568 724 L596 724 L596 696 L624 696 L624 668 L652 668 L652 640 L680 640 L680 612 L700 612" />
+    <path class="ink w2" d="M512 806 L700 590" opacity=".5" />
   </g>
-  <text x="975" y="790" class="label" text-anchor="middle">A research paper</text>
-  <text x="975" y="817" class="sub" text-anchor="middle">a parent</text>
+
+  <!-- Upstairs left: dinosaurs on the bed (age 7) -->
+  <g filter="url(#rough)">
+    <rect x="172" y="336" width="140" height="96" rx="4" fill="#fbf8ef" class="ink w2" />
+    <rect x="174" y="338" width="136" height="92" fill="#f3e6c4" /><circle cx="276" cy="362" r="12" fill="#f5ce5a" /><path d="M182 424 L218 376 L254 424 Z" fill="#e2c38a" class="ink w2" /><path d="M232 424 L262 386 L292 424 Z" fill="#d9b67a" class="ink w2" /><path d="M196 424 L212 404 L228 424 Z" fill="#ead2a0" class="ink w2" /><path class="ink w2" d="M176 424 L308 424" />
+    <path d="M150 530 L150 470 M150 492 L420 492 L420 530" class="ink w3" />
+    <path d="M156 492 Q160 470 196 470 L414 472 Q420 482 418 492 Z" fill="#7fa2c9" opacity=".85" />
+    <path d="M160 470 Q166 452 196 454 Q214 456 214 470 Z" fill="#fbf8ef" class="ink w2" />
+  </g>
+  <ellipse cx="338" cy="456" rx="46" ry="28" fill="url(#screenglow)" />
+  <g filter="url(#rough)">
+    <path class="limb" d="M240 462 L296 458" stroke="#e58c6a" stroke-width="24" />
+    <path class="limb" d="M240 462 L210 464 L196 432" stroke="#56627a" stroke-width="11" />
+    <path class="limb" d="M296 460 L312 470 L330 466" stroke="#f2c9a5" stroke-width="8" />
+    <circle cx="312" cy="446" r="15" fill="#f2c9a5" />
+    <path d="M298 440 C 300 424, 326 424, 328 440 C 320 432, 306 432, 298 440 Z" fill="#2c2622" />
+    <g class="mac"><path d="M324 470 L371 470 L369 466 L326 467 Z" fill="#c3c7cd" stroke="#1e2330" stroke-width="1.6" stroke-linejoin="round" /><path d="M368 467 L376 434 L381 435 L373 467 Z" fill="#d3d6db" stroke="#1e2330" stroke-width="1.6" stroke-linejoin="round" /><path d="M367 465 L375 437" stroke="#1e2330" stroke-width="2.6" stroke-linecap="round" /></g>
+  </g>
+
+  <!-- Upstairs right: Python at the desk (age 14) -->
+  <g filter="url(#rough)">
+    <rect x="650" y="332" width="110" height="96" rx="3" fill="#c9d5e6" class="ink w2" />
+    <path class="ink w2" d="M705 332 L705 428 M650 380 L760 380" /><g transform="rotate(4 930 380)"><rect x="896" y="336" width="70" height="90" fill="#ffffff" class="ink w2" /><path d="M906 350 H954 M906 360 H948 M906 370 H952" stroke="#cfd3dc" stroke-width="3" /><circle cx="918" cy="396" r="8" fill="#e9c6d2" stroke="#b5698a" stroke-width="1.5" /><circle cx="938" cy="404" r="6" fill="#e9c6d2" stroke="#b5698a" stroke-width="1.5" /><circle cx="944" cy="388" r="5" fill="#e9c6d2" stroke="#b5698a" stroke-width="1.5" /><circle cx="931" cy="333" r="3.5" fill="#e58c6a" /></g>
+    <path class="ink w3" d="M860 486 L1050 486 M876 486 L876 532 M1034 486 L1034 532" />
+    <path class="ink w2" d="M1006 486 L1006 470 L996 446 M984 448 Q1000 432 1018 448 Z" fill="#f5ce5a" />
+    <path d="M1028 486 L1060 486 M1040 486 L1040 476 L1054 476 L1054 486 M1047 476 C 1060 466, 1058 446, 1044 440 M1036 452 L1050 432 M1031 459 L1041 445" class="ink w2" fill="none" /><rect x="1030" y="448" width="12" height="5" rx="1" fill="#56627a" transform="rotate(-55 1036 450)" />
+    <path class="ink w3" d="M790 446 L796 506 L842 506 M800 506 L796 532 M836 506 L840 532" />
+  </g>
+  <ellipse cx="900" cy="460" rx="40" ry="26" fill="url(#screenglow)" />
+  <g filter="url(#rough)">
+    <path class="limb" d="M818 500 L824 448" stroke="#8fb39a" stroke-width="30" />
+    <path class="limb" d="M818 504 L864 504 L866 532" stroke="#3d4659" stroke-width="13" />
+    <path class="limb" d="M830 456 L848 484 L880 480" stroke="#c98f65" stroke-width="9" />
+    <circle cx="830" cy="426" r="17" fill="#c98f65" />
+    <path d="M812 422 C 810 398, 852 396, 848 424 C 846 410, 822 408, 812 422 Z" fill="#2c2622" />
+    <g class="mac"><path d="M876 486 L923 486 L921 482 L878 483 Z" fill="#c3c7cd" stroke="#1e2330" stroke-width="1.6" stroke-linejoin="round" /><path d="M920 483 L914 448 L919 449 L925 483 Z" fill="#d3d6db" stroke="#1e2330" stroke-width="1.6" stroke-linejoin="round" /><path d="M919 481 L913 451" stroke="#1e2330" stroke-width="2.6" stroke-linecap="round" /></g>
+  </g>
+
+  <!-- Downstairs left: fractions at the kitchen table (age 10) -->
+  <g filter="url(#rough)">
+    <rect x="292" y="572" width="164" height="96" rx="4" fill="#3f5a4b" class="ink w3" />
+    <g stroke="#f4f1e6" stroke-width="1.5" opacity=".85"><path d="M318 592 L370 604" /><path d="M318 592 L370 636" /><path d="M318 620 L370 604" /><path d="M318 620 L370 636" /><path d="M318 648 L370 604" /><path d="M318 648 L370 636" /><path d="M370 604 L420 620" /><path d="M370 636 L420 620" /></g><circle cx="318" cy="592" r="7" fill="#3f5a4b" stroke="#f4f1e6" stroke-width="2" /><circle cx="318" cy="620" r="7" fill="#3f5a4b" stroke="#f4f1e6" stroke-width="2" /><circle cx="318" cy="648" r="7" fill="#3f5a4b" stroke="#f4f1e6" stroke-width="2" /><circle cx="370" cy="604" r="7" fill="#3f5a4b" stroke="#f4f1e6" stroke-width="2" /><circle cx="370" cy="636" r="7" fill="#3f5a4b" stroke="#f4f1e6" stroke-width="2" /><circle cx="420" cy="620" r="8" fill="#f5ce5a" stroke="#f4f1e6" stroke-width="2" />
+    <path class="ink w2" d="M262 548 L262 612" />
+    <path d="M242 626 Q262 606 282 626 Z" fill="#f5ce5a" class="ink w2" />
+    <path class="ink w3" d="M220 718 L470 718 M240 718 L240 800 M452 718 L452 800" />
+    <path class="ink w3" d="M152 664 L160 736 L210 736 M166 736 L162 800 M204 736 L208 800" />
+    <path d="M388 716 L436 716 L432 708 L392 708 Z" fill="#fbf8ef" class="ink w2" />
+  </g>
+  <ellipse cx="286" cy="694" rx="40" ry="26" fill="url(#screenglow)" />
+  <g filter="url(#rough)">
+    <path class="limb" d="M184 730 L190 680" stroke="#e58c6a" stroke-width="26" />
+    <path class="limb" d="M184 734 L230 734 L232 800" stroke="#3d4659" stroke-width="12" />
+    <path class="limb" d="M196 688 L214 712 L246 712" stroke="#8d5a3b" stroke-width="8" />
+    <circle cx="196" cy="660" r="15" fill="#8d5a3b" />
+    <path d="M180 656 C 180 638, 214 638, 212 658 C 206 648, 188 648, 180 656 Z" fill="#2c2622" />
+    <g class="mac"><path d="M242 718 L289 718 L287 714 L244 715 Z" fill="#c3c7cd" stroke="#1e2330" stroke-width="1.6" stroke-linejoin="round" /><path d="M286 715 L280 680 L285 681 L291 715 Z" fill="#d3d6db" stroke="#1e2330" stroke-width="1.6" stroke-linejoin="round" /><path d="M285 713 L279 683" stroke="#1e2330" stroke-width="2.6" stroke-linecap="round" /></g>
+  </g>
+
+  <!-- Downstairs right: a research paper in the armchair (a parent) -->
+  <g filter="url(#rough)">
+    <rect x="1000" y="584" width="64" height="216" fill="#d9c8b4" class="ink w3" />
+    <path class="ink w2" d="M1000 640 L1064 640 M1000 696 L1064 696 M1000 752 L1064 752" />
+    <rect x="1006" y="604" width="8" height="36" fill="#7fa2c9" /><rect x="1016" y="610" width="9" height="30" fill="#e58c6a" />
+    <rect x="1027" y="600" width="7" height="40" fill="#8fb39a" /><rect x="1036" y="606" width="10" height="34" fill="#b49ac9" />
+    <rect x="1008" y="662" width="10" height="34" fill="#f5ce5a" /><rect x="1020" y="658" width="8" height="38" fill="#56627a" />
+    <rect x="1030" y="666" width="12" height="30" fill="#e58c6a" /><rect x="1046" y="660" width="8" height="36" fill="#7fa2c9" />
+    <rect x="1010" y="716" width="9" height="36" fill="#8fb39a" /><rect x="1022" y="720" width="12" height="32" fill="#b49ac9" />
+    <path class="ink w2" d="M968 800 L968 620 M948 620 Q968 594 988 620 Z" fill="#f5ce5a" />
+    <path d="M760 690 Q760 660 790 660 L800 660 L806 740 L880 740 L884 760 L760 760 Z" fill="#b49ac9" opacity=".85" class="ink w3" />
+    <path class="ink w3" d="M770 760 L770 800 M876 760 L876 800" />
+    <path class="ink w3" d="M904 762 L948 762 M912 762 L912 800 M940 762 L940 800" />
+    <path d="M918 762 L918 746 L934 746 L934 762 Z M934 750 q8 0 8 6 q0 6 -8 6" fill="#fbf8ef" class="ink w2" /><path d="M904 762 L898 754 L930 752 L928 762 Z" fill="#ffffff" class="ink w2" transform="translate(0 0)" />
+  </g>
+  <ellipse cx="872" cy="702" rx="42" ry="28" fill="url(#screenglow)" />
+  <g filter="url(#rough)">
+    <path class="limb" d="M804 736 L806 684" stroke="#7fa2c9" stroke-width="30" />
+    <path class="limb" d="M806 740 L852 740 L856 800" stroke="#3d4659" stroke-width="13" />
+    <path class="limb" d="M814 694 L836 724 L862 720" stroke="#e7b48f" stroke-width="9" />
+    <circle cx="812" cy="662" r="17" fill="#e7b48f" />
+    <path d="M794 662 C 788 632, 836 630, 830 660 C 834 672, 836 684, 840 692 C 830 680, 828 652, 812 646 C 800 652, 798 668, 792 690 C 794 680, 794 670, 794 662 Z" fill="#2c2622" />
+    <g class="mac"><path d="M838 726 L883 726 L881 722 L840 723 Z" fill="#c3c7cd" stroke="#1e2330" stroke-width="1.6" stroke-linejoin="round" /><path d="M880 723 L876 688 L881 689 L885 723 Z" fill="#d3d6db" stroke="#1e2330" stroke-width="1.6" stroke-linejoin="round" /><path d="M879 721 L875 691" stroke="#1e2330" stroke-width="2.6" stroke-linecap="round" /></g>
+  </g>
+
+  <!-- Under the stairs: the home server with the Lerna mark, and the cat -->
+  <g filter="url(#rough)">
+    <rect x="626" y="726" width="48" height="74" rx="6" fill="#fbf8ef" class="ink w3" />
+    <path d="M626 726 Q636 700 652 704 Q672 700 676 722 Q664 716 650 718 Q636 718 626 726 Z" fill="#e58c6a" class="ink w2" />
+    <path class="ink w2" d="M660 708 l4 -8 l4 9" fill="#e58c6a" />
+    <path class="ink w2" d="M628 724 q-14 -2 -12 -14" />
+  </g>
+  <!-- the Lerna mark (desktop/build-resources/icon.svg), small on the server's face -->
+  <g transform="translate(641 734) scale(0.034)">
+    <g transform="translate(-340 -128)">
+      <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#857c6d" stroke-width="34">
+        <path d="M400 410 C400 340 470 320 560 320 L690 320" /><path d="M400 570 C400 500 470 480 560 480 L650 480" /><path d="M400 730 C400 660 470 640 540 640 L600 640" />
+      </g>
+      <path d="M400 850 L400 214" fill="none" stroke="#23201b" stroke-width="48" stroke-linecap="round" />
+      <circle cx="400" cy="214" r="84" fill="#b5441b" />
+      <circle cx="400" cy="410" r="46" fill="#23201b" /><circle cx="400" cy="570" r="46" fill="#23201b" /><circle cx="400" cy="730" r="46" fill="#23201b" />
+    </g>
+  </g>
+  <circle cx="638" cy="786" r="3.4" fill="#f5ce5a" filter="url(#glow)" />
+  <circle cx="650" cy="786" r="3.4" fill="#8fb39a" />
+
+  <!-- Golden threads from every laptop to the server -->
+  <g filter="url(#glow)">
+    <path class="thread" d="M372 452 C 470 470, 560 600, 640 726" />
+    <path class="thread" d="M916 460 C 820 520, 720 620, 662 726" />
+    <path class="thread" d="M284 690 C 400 760, 540 700, 630 746" />
+    <path class="thread" d="M878 700 C 800 690, 730 720, 674 748" />
+  </g>
+
+  <!-- Captions -->
+  <text x="242" y="324" class="cap" text-anchor="middle">history</text>
+  <text x="698" y="458" class="cap" text-anchor="middle">machine learning</text><text x="698" y="482" class="cap" text-anchor="middle">for cancer research</text>
+  <text x="396" y="698" class="cap" text-anchor="middle">machine learning basics</text>
+  <text x="852" y="596" class="cap" text-anchor="middle">research and code</text>
+  <text x="600" y="842" class="cap" text-anchor="middle">the home server, under the stairs</text>
 </svg>
