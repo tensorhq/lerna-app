@@ -24,8 +24,9 @@
       <stop offset="1" stop-color="#fff4c4" stop-opacity="0" />
     </radialGradient>
     <radialGradient id="sky" cx="50%" cy="40%" r="60%">
-      <stop offset="0" stop-color="#dfe6f1" />
-      <stop offset="1" stop-color="#dfe6f1" stop-opacity="0" />
+      <stop offset="0" stop-color="#c8d2e6" />
+      <stop offset=".7" stop-color="#dde4f0" stop-opacity=".8" />
+      <stop offset="1" stop-color="#dde4f0" stop-opacity="0" />
     </radialGradient>
     <style>
       .ink { stroke: #1e2330; fill: none; stroke-linecap: round; stroke-linejoin: round; }
@@ -35,16 +36,26 @@
       .cap { font: italic 21px 'Newsreader', Georgia, serif; fill: #56627a; }
       .chalk { font: 600 22px 'Newsreader', Georgia, serif; fill: #f4f1e6; }
     </style>
+    <clipPath id="roofclip"><path d="M112 300 L600 80 L1088 300 Z" /></clipPath>
+    <style>.tag { fill: #fffdf7; stroke: #56627a; stroke-width: 1.4; } .tagt { font: italic 18px 'Newsreader', Georgia, serif; fill: #3f4a5e; } .lead { stroke: #56627a; stroke-width: 1.3; fill: none; }</style>
   </defs>
 
   <!-- Night sky, moon and stars -->
-  <ellipse cx="600" cy="360" rx="600" ry="420" fill="url(#sky)" />
+  <ellipse cx="600" cy="440" rx="600" ry="440" fill="url(#sky)" />
   <g filter="url(#rough)">
     <path d="M1010 118 a42 42 0 1 0 34 66 a34 34 0 1 1 -34 -66 z" fill="#f5ce5a" opacity=".9" />
   </g>
   <g fill="#56627a" opacity=".55">
     <circle cx="190" cy="120" r="2.4" /><circle cx="280" cy="64" r="1.8" /><circle cx="900" cy="70" r="2.2" />
     <circle cx="1120" cy="240" r="1.8" /><circle cx="120" cy="230" r="1.6" /><circle cx="760" cy="40" r="1.6" />
+  </g>
+
+  <g filter="url(#wash)" fill="#f4f6fa" opacity=".75">
+    <ellipse cx="250" cy="170" rx="90" ry="16" /><ellipse cx="300" cy="158" rx="60" ry="14" />
+    <ellipse cx="1060" cy="300" rx="70" ry="12" /><ellipse cx="760" cy="120" rx="80" ry="12" />
+  </g>
+  <g fill="#56627a" opacity=".5">
+    <circle cx="420" cy="90" r="1.6" /><circle cx="1150" cy="150" r="2" /><circle cx="60" cy="330" r="1.6" /><circle cx="1000" cy="40" r="1.4" />
   </g>
 
   <!-- Room washes (watercolor) -->
@@ -57,10 +68,42 @@
     <path d="M110 300 L600 78 L1090 300 Z" fill="#e9d8c6" />
   </g>
 
+  <!-- Outside: a tree on the left, shrubs on the right, grass -->
+  <g filter="url(#rough)">
+    <path d="M58 806 C 60 760, 54 720, 62 660" stroke="#6b5240" stroke-width="9" stroke-linecap="round" fill="none" />
+    <path d="M60 720 L40 696 M61 700 L80 680" stroke="#6b5240" stroke-width="5" stroke-linecap="round" fill="none" />
+  </g>
+  <g filter="url(#wash)" opacity=".9">
+    <circle cx="58" cy="640" r="52" fill="#a7c2a0" /><circle cx="38" cy="684" r="32" fill="#94b48d" /><circle cx="94" cy="676" r="30" fill="#b3ccab" />
+    <ellipse cx="1114" cy="790" rx="40" ry="24" fill="#94b48d" /><ellipse cx="1150" cy="796" rx="26" ry="16" fill="#a7c2a0" />
+  </g>
+  <g class="ink" stroke="#5f8f6a" stroke-width="2" fill="none" filter="url(#rough)">
+    <path d="M86 806 l3 -12 M92 806 l-2 -9 M1094 806 l2 -10 M1132 806 l-3 -12 M1140 806 l2 -8 M30 806 l2 -10" />
+  </g>
+
   <!-- Lamplight -->
   <path d="M262 626 L196 800 L328 800 Z" fill="url(#lamp)" />
   <path d="M1006 468 L948 532 L1064 532 Z" fill="url(#lamp)" />
   <path d="M968 612 L900 800 L1040 800 Z" fill="url(#lamp)" />
+
+  <g clip-path="url(#roofclip)" stroke="#c7ad92" stroke-width="1.6" fill="none" opacity=".8"><path d="M90 120 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0" /><path d="M90 146 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0" /><path d="M90 172 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0" /><path d="M90 198 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0" /><path d="M90 224 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0" /><path d="M90 250 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0" /><path d="M90 276 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0 q 14 12 28 0" /></g>
+  <circle cx="600" cy="214" r="44" fill="url(#screenglow)" />
+  <g filter="url(#rough)">
+    <circle cx="600" cy="214" r="28" fill="#f7dc86" class="ink w3" />
+    <path class="ink w2" d="M600 186 L600 242 M572 214 L628 214" />
+  </g>
+
+  <!-- Rugs and floorboards -->
+  <g filter="url(#wash)" opacity=".75">
+    <ellipse cx="300" cy="534" rx="120" ry="7" fill="#9fb6d3" />
+    <ellipse cx="900" cy="534" rx="100" ry="7" fill="#a9c3b0" />
+    <ellipse cx="240" cy="800" rx="120" ry="8" fill="#e8c88a" />
+    <ellipse cx="850" cy="800" rx="110" ry="8" fill="#d6b9cf" />
+  </g>
+  <g stroke="#1e2330" stroke-width="1.2" opacity=".22">
+    <path d="M140 538 H200 M240 538 H330 M400 538 H470 M520 538 H590 M620 538 H700 M760 538 H840 M980 538 H1060" />
+    <path d="M140 802 H190 M300 802 H360 M420 802 H490 M720 802 H780 M930 802 H990" />
+  </g>
 
   <!-- The house: roof, walls, floors, chimney and its smoke, stairs -->
   <g filter="url(#rough)">
@@ -90,7 +133,7 @@
     <path class="limb" d="M240 462 L296 458" stroke="#e58c6a" stroke-width="24" />
     <path class="limb" d="M240 462 L210 464 L196 432" stroke="#56627a" stroke-width="11" />
     <path class="limb" d="M296 460 L312 470 L330 466" stroke="#f2c9a5" stroke-width="8" />
-    <circle cx="312" cy="446" r="15" fill="#f2c9a5" />
+    <circle cx="312" cy="446" r="15" fill="#f2c9a5" /><circle cx="319" cy="446" r="1.9" fill="#1e2330" /><path d="M316 453 q 4 3 8 -1" stroke="#1e2330" stroke-width="1.4" fill="none" stroke-linecap="round" />
     <path d="M298 440 C 300 424, 326 424, 328 440 C 320 432, 306 432, 298 440 Z" fill="#2c2622" />
     <g class="mac"><path d="M324 470 L371 470 L369 466 L326 467 Z" fill="#c3c7cd" stroke="#1e2330" stroke-width="1.6" stroke-linejoin="round" /><path d="M368 467 L376 434 L381 435 L373 467 Z" fill="#d3d6db" stroke="#1e2330" stroke-width="1.6" stroke-linejoin="round" /><path d="M367 465 L375 437" stroke="#1e2330" stroke-width="2.6" stroke-linecap="round" /></g>
   </g>
@@ -109,7 +152,7 @@
     <path class="limb" d="M818 500 L824 448" stroke="#8fb39a" stroke-width="30" />
     <path class="limb" d="M818 504 L864 504 L866 532" stroke="#3d4659" stroke-width="13" />
     <path class="limb" d="M830 456 L848 484 L880 480" stroke="#c98f65" stroke-width="9" />
-    <circle cx="830" cy="426" r="17" fill="#c98f65" />
+    <circle cx="830" cy="426" r="17" fill="#c98f65" /><circle cx="839" cy="428" r="1.9" fill="#1e2330" /><path d="M836 435 q 4 3 8 -1" stroke="#1e2330" stroke-width="1.4" fill="none" stroke-linecap="round" />
     <path d="M812 422 C 810 398, 852 396, 848 424 C 846 410, 822 408, 812 422 Z" fill="#2c2622" />
     <g class="mac"><path d="M876 486 L923 486 L921 482 L878 483 Z" fill="#c3c7cd" stroke="#1e2330" stroke-width="1.6" stroke-linejoin="round" /><path d="M920 483 L914 448 L919 449 L925 483 Z" fill="#d3d6db" stroke="#1e2330" stroke-width="1.6" stroke-linejoin="round" /><path d="M919 481 L913 451" stroke="#1e2330" stroke-width="2.6" stroke-linecap="round" /></g>
   </g>
@@ -129,7 +172,7 @@
     <path class="limb" d="M184 730 L190 680" stroke="#e58c6a" stroke-width="26" />
     <path class="limb" d="M184 734 L230 734 L232 800" stroke="#3d4659" stroke-width="12" />
     <path class="limb" d="M196 688 L214 712 L246 712" stroke="#8d5a3b" stroke-width="8" />
-    <circle cx="196" cy="660" r="15" fill="#8d5a3b" />
+    <circle cx="196" cy="660" r="15" fill="#8d5a3b" /><circle cx="203" cy="661" r="1.9" fill="#1e2330" /><path d="M200 668 q 4 3 8 -1" stroke="#1e2330" stroke-width="1.4" fill="none" stroke-linecap="round" />
     <path d="M180 656 C 180 638, 214 638, 212 658 C 206 648, 188 648, 180 656 Z" fill="#2c2622" />
     <g class="mac"><path d="M242 718 L289 718 L287 714 L244 715 Z" fill="#c3c7cd" stroke="#1e2330" stroke-width="1.6" stroke-linejoin="round" /><path d="M286 715 L280 680 L285 681 L291 715 Z" fill="#d3d6db" stroke="#1e2330" stroke-width="1.6" stroke-linejoin="round" /><path d="M285 713 L279 683" stroke="#1e2330" stroke-width="2.6" stroke-linecap="round" /></g>
   </g>
@@ -154,12 +197,13 @@
     <path class="limb" d="M804 736 L806 684" stroke="#7fa2c9" stroke-width="30" />
     <path class="limb" d="M806 740 L852 740 L856 800" stroke="#3d4659" stroke-width="13" />
     <path class="limb" d="M814 694 L836 724 L862 720" stroke="#e7b48f" stroke-width="9" />
-    <circle cx="812" cy="662" r="17" fill="#e7b48f" />
+    <circle cx="812" cy="662" r="17" fill="#e7b48f" /><circle cx="821" cy="664" r="1.9" fill="#1e2330" /><path d="M818 671 q 4 3 8 -1" stroke="#1e2330" stroke-width="1.4" fill="none" stroke-linecap="round" />
     <path d="M794 662 C 788 632, 836 630, 830 660 C 834 672, 836 684, 840 692 C 830 680, 828 652, 812 646 C 800 652, 798 668, 792 690 C 794 680, 794 670, 794 662 Z" fill="#2c2622" />
     <g class="mac"><path d="M838 726 L883 726 L881 722 L840 723 Z" fill="#c3c7cd" stroke="#1e2330" stroke-width="1.6" stroke-linejoin="round" /><path d="M880 723 L876 688 L881 689 L885 723 Z" fill="#d3d6db" stroke="#1e2330" stroke-width="1.6" stroke-linejoin="round" /><path d="M879 721 L875 691" stroke="#1e2330" stroke-width="2.6" stroke-linecap="round" /></g>
   </g>
 
   <!-- Under the stairs: the home server with the Lerna mark, and the cat -->
+  <ellipse cx="650" cy="764" rx="62" ry="54" fill="url(#screenglow)" />
   <g filter="url(#rough)">
     <rect x="626" y="726" width="48" height="74" rx="6" fill="#fbf8ef" class="ink w3" />
     <path d="M626 726 Q636 700 652 704 Q672 700 676 722 Q664 716 650 718 Q636 718 626 726 Z" fill="#e58c6a" class="ink w2" />
@@ -188,10 +232,12 @@
     <path class="thread" d="M878 700 C 800 690, 730 720, 674 748" />
   </g>
 
+  <g filter="url(#glow)" fill="#fff1b8"><circle cx="513" cy="548" r="3.4" /><circle cx="578" cy="633" r="3.4" /><circle cx="775" cy="576" r="3.4" /><circle cx="713" cy="648" r="3.4" /><circle cx="467" cy="727" r="3.4" /><circle cx="554" cy="728" r="3.4" /><circle cx="768" cy="710" r="3.4" /><circle cx="719" cy="727" r="3.4" /></g>
+
   <!-- Captions -->
-  <text x="242" y="324" class="cap" text-anchor="middle">history</text>
-  <text x="698" y="458" class="cap" text-anchor="middle">machine learning</text><text x="698" y="482" class="cap" text-anchor="middle">for cancer research</text>
-  <text x="396" y="698" class="cap" text-anchor="middle">machine learning basics</text>
-  <text x="852" y="596" class="cap" text-anchor="middle">research and code</text>
+  <g filter="url(#rough)"><rect x="344" y="346" width="96" height="30" rx="6" class="tag" /><path class="lead" d="M372 376 Q 350 404 326 430" /></g><text x="392" y="366" class="tagt" text-anchor="middle">history</text>
+  <g filter="url(#rough)"><rect x="612" y="444" width="178" height="54" rx="6" class="tag" /><path class="lead" d="M790 456 Q 804 444 814 438" /></g><text x="701" y="466" class="tagt" text-anchor="middle">machine learning</text><text x="701" y="488" class="tagt" text-anchor="middle">for cancer research</text>
+  <g filter="url(#rough)"><rect x="294" y="678" width="208" height="30" rx="6" class="tag" /></g><text x="398" y="698" class="tagt" text-anchor="middle">machine learning basics</text>
+  <g filter="url(#rough)"><rect x="846" y="556" width="164" height="30" rx="6" class="tag" /><path class="lead" d="M870 586 Q 850 612 830 640" /></g><text x="928" y="576" class="tagt" text-anchor="middle">research and code</text>
   <text x="600" y="842" class="cap" text-anchor="middle">the home server, under the stairs</text>
 </svg>
