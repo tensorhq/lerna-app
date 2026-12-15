@@ -1,5 +1,5 @@
 # Packages the desktop app: `npm run desktop:build` (next build, desktop/build.mjs, fetch-tectonic, then this).
-# Paths are relative to the project root. Output: desktop/release/Lerna-<version>-<arch>.dmg.
+# Paths are relative to the project root. Output: desktop/release/Lerna-mac-<arch>.dmg.
 # Signing: with a "Developer ID Application" certificate in the keychain the app is signed with it (hardened
 # runtime); notarized too when APPLE_KEYCHAIN_PROFILE names a `xcrun notarytool store-credentials` profile
 # (`npm run desktop:release`). Without a certificate, signing is skipped (fine for a local build).
@@ -47,4 +47,6 @@ mac:
   gatekeeperAssess: false
 
 dmg:
-  artifactName: ${productName}-${version}-${arch}.${ext}
+  # A stable name, so https://github.com/tensorhq/lerna-app/releases/latest/download/Lerna-mac-arm64.dmg
+  # (the website's Download button) always serves the newest release.
+  artifactName: ${productName}-mac-${arch}.${ext}

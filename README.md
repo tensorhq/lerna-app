@@ -60,7 +60,7 @@ The first export downloads LaTeX packages, so it needs a network connection and 
 
 1. Install [Claude Code](https://claude.com/claude-code) and log in once: run `claude` in a terminal. Lerna
    runs your lessons through it, on your Claude subscription.
-2. Open `Lerna-<version>-arm64.dmg` and drag **Lerna** to **Applications**. The app is signed and notarized,
+2. [Download Lerna](https://github.com/tensorhq/lerna-app/releases/latest/download/Lerna-mac-arm64.dmg), open `Lerna-mac-arm64.dmg` and drag **Lerna** to **Applications**. The app is signed and notarized,
    so it opens like any other Mac app.
 
 At launch Lerna checks that Claude Code is installed and logged in. If it isn't, a setup screen says how to
@@ -80,7 +80,7 @@ npm run desktop:build   # next build → desktop/build.mjs → fetch Tectonic �
 npm run desktop:smoke   # launches the packaged app with a temp LERNA_HOME, waits for /api/health
 ```
 
-The `.dmg` lands in `desktop/release/` (for example `desktop/release/Lerna-0.1.0-arm64.dmg`). It is built
+The `.dmg` lands in `desktop/release/` (`desktop/release/Lerna-mac-arm64.dmg`). It is built
 for the machine's architecture; for an Intel build, run it on an Intel Mac. `npm run desktop:dev` runs the app
 from source without packaging.
 
