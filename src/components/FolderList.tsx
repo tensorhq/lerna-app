@@ -57,13 +57,14 @@ export function FolderList({ folders, onChange, disabled, busyNote }: {
                   unavailable where Claude runs now
                 </span>
               )}
+              {f.locked ? <span className="folder-locked">the repo (read-only)</span> : (
               <label className="folder-edit" title="Claude may create and change files here (never delete them or run commands)">
                 <input type="checkbox" checked={f.writable} disabled={off}
                   onChange={(e) => void save(strip(folders).map((g) => (g.path === f.path ? { ...g, writable: e.target.checked } : g)))} />
                 Claude can edit files here
-              </label>
-              <button type="button" className="icon" disabled={off} onClick={() => void save(strip(folders).filter((g) => g.path !== f.path))}
-                aria-label={`Remove ${f.path}`} title="Remove this folder">×</button>
+              </label>)}
+              {!f.locked && <button type="button" className="icon" disabled={off} onClick={() => void save(strip(folders).filter((g) => g.path !== f.path))}
+                aria-label={`Remove ${f.path}`} title="Remove this folder">×</button>}
             </li>
           ))}
         </ul>

@@ -46,7 +46,7 @@ describe('db migrations', () => {
   it('migrates a v1 database to the latest version', () => {
     const file = v1File();
     const db = openDb(file);
-    expect(db.pragma('user_version', { simple: true })).toBe(8);
+    expect(db.pragma('user_version', { simple: true })).toBe(9);
     const repo = createRepo(db);
     const l = repo.getLesson('l1')!;
     expect(l.outline.map(({ title, done }) => ({ title, done }))).toEqual([{ title: 'A', done: true }, { title: 'B', done: false }]);
@@ -60,14 +60,14 @@ describe('db migrations', () => {
     db.close();
 
     const again = openDb(file);
-    expect(again.pragma('user_version', { simple: true })).toBe(8);
+    expect(again.pragma('user_version', { simple: true })).toBe(9);
     expect(createRepo(again).getLesson('l1')!.outline.map((s) => s.id)).toEqual(ids);
     again.close();
   });
 
   it('creates a fresh database at the latest version', () => {
     const db = openDb(':memory:');
-    expect(db.pragma('user_version', { simple: true })).toBe(8);
+    expect(db.pragma('user_version', { simple: true })).toBe(9);
     const repo = createRepo(db);
     const l = repo.createLesson('X');
     const m = repo.addMessage(l.id, 'teacher', 'abc', undefined, [{ stepId: 'a', start: 0, end: 3 }]);
@@ -103,7 +103,7 @@ describe('migration v6', () => {
     db.pragma('user_version = 5');
     db.close();
     const again = openDb(file);
-    expect(again.pragma('user_version', { simple: true })).toBe(8);
+    expect(again.pragma('user_version', { simple: true })).toBe(9);
     const repo = createRepo(again);
     expect(repo.getLesson(l.id)!.title).toBe('X');
     expect(repo.listCells(l.id)).toEqual([]);
@@ -121,7 +121,7 @@ describe('migration v7', () => {
     db.pragma('user_version = 6');
     db.close();
     const again = openDb(file);
-    expect(again.pragma('user_version', { simple: true })).toBe(8);
+    expect(again.pragma('user_version', { simple: true })).toBe(9);
     const repo = createRepo(again);
     expect(repo.getLesson(l.id)!.title).toBe('X');
     expect(repo.getView(l.id)).toBeNull();
@@ -143,7 +143,7 @@ describe('migration v8', () => {
     db.pragma('user_version = 7');
     db.close();
     const again = openDb(file);
-    expect(again.pragma('user_version', { simple: true })).toBe(8);
+    expect(again.pragma('user_version', { simple: true })).toBe(9);
     const cols = (t: string) => (again.prepare(`SELECT name FROM pragma_table_info('${t}')`).all() as { name: string }[]).map((c) => c.name);
     expect(cols('papers').length).toBeGreaterThan(0);
     expect(cols('lesson_papers')).toEqual(['lesson_id', 'paper_id']);

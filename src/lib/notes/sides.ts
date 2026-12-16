@@ -1,4 +1,4 @@
-import { isPaperAnchor, type Message, type SideQuestion } from '../types';
+import { isMessageAnchor, type Message, type SideQuestion } from '../types';
 
 /**
  * The outline step a side question belongs to: the step of the segment containing its anchor text
@@ -8,7 +8,7 @@ import { isPaperAnchor, type Message, type SideQuestion } from '../types';
  */
 export function stepOfSide(sq: SideQuestion, messages: Message[]): string | null {
   const anchor = sq.anchor;
-  if (isPaperAnchor(anchor)) return sq.stepId;
+  if (!isMessageAnchor(anchor)) return sq.stepId;
   const msg = messages.find((m) => m.id === anchor.messageId);
   if (!msg || !msg.segments || msg.segments.length === 0) return null;
   const { exact, prefix, suffix } = anchor;

@@ -24,7 +24,7 @@ import { usePaperPosition } from '@/components/paper/usePaperPosition';
 import { cleanStreamingText } from '@/lib/client/text';
 import { paperLinkify } from '@/lib/paper/links';
 import { resolveTarget } from '@/lib/paper/quote';
-import { isPaperAnchor, type Anchor, type SideQuestion } from '@/lib/types';
+import { isMessageAnchor, isPaperAnchor, type Anchor, type SideQuestion } from '@/lib/types';
 
 const NO_CELLS: never[] = [];
 
@@ -153,7 +153,7 @@ export function PaperLesson({ id, L }: { id: string; L: LessonState }) {
   const collapsedPaper = paperQs.filter((q) => q.state === 'collapsed');
   const coachByMessage = useMemo(() => {
     const out: Record<string, SideQuestion[]> = {};
-    for (const q of coachQs) if (!isPaperAnchor(q.anchor)) (out[q.anchor.messageId] ??= []).push(q);
+    for (const q of coachQs) if (isMessageAnchor(q.anchor)) (out[q.anchor.messageId] ??= []).push(q);
     return out;
   }, [coachQs]);
   // Anchors live in the lesson's text: in Notes mode there is nothing to paint.

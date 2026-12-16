@@ -4,7 +4,7 @@ import { createContext, useCallback, useEffect, useMemo, useRef, useState } from
 import { parseFrames } from '@/lib/client/sse';
 import { messageBlocks } from '@/lib/run/blocks';
 import type { CellRef, CellStatus, CellView, EnvInfo, Install, RunEvent, RunOutput } from '@/lib/run/types';
-import { isPaperAnchor, type Message, type SideQuestion, type SideTurn } from '@/lib/types';
+import { isMessageAnchor, isPaperAnchor, type Message, type SideQuestion, type SideTurn } from '@/lib/types';
 
 /** A run streaming in this tab. `waiting`: queued behind another block of the lesson. */
 export type LiveRun = {
@@ -263,7 +263,7 @@ export function useCodeRuns(lessonId: string, cells: CellView[], lesson: LessonC
       // A side answer: the lesson up to and including the message its question is anchored in.
       const sid = Object.entries(l.sideTurns).find(([, ts]) => ts.some((t) => t.id === ref.messageId))?.[0];
       const sa = l.sideQuestions.find((q) => q.id === sid)?.anchor;
-      const anchor = sa && !isPaperAnchor(sa) ? sa.messageId : undefined;
+      const anchor = sa && isMessageAnchor(sa) ? sa.messageId : undefined;
       const at = anchor ? pos.get(anchor) ?? -1 : -1;
       earlier = (b) => pos.get(b.messageId)! <= at;
     }

@@ -104,6 +104,21 @@ describe('PUT /api/lessons/[id]/folders', () => {
     expect(repo.listFolders(l.id)).toEqual([{ path: codeB, writable: false }]);
   });
 
+  it('keeps the repo\'s locked folder read-only when the list is saved without it or with it writable', async () => {
+    const { repo } = routeSetup();
+    const l = repo.createLesson('L');
+    const clone = { id: 'o__r@0123456789ab', machine: 'local', owner: 'o', name: 'r', ref: null, sha: 'x', subpath: '', dir: codeA,
+      description: '', language: null, defaultBranch: 'main', sizeKb: 1, url: 'u', clonedAt: 1 };
+    repo.putRepo(clone);
+    repo.setLessonRepo(l.id, clone);
+    let res = await putFolders(req({ folders: [{ path: codeB, writable: false }] }), ctx(l.id));
+    expect(res.status).toBe(200);
+    expect((await res.json()).folders).toEqual([
+      { path: codeA, writable: false, locked: true, unavailable: false }, { path: codeB, writable: false, unavailable: false }]);
+    res = await putFolders(req({ folders: [{ path: codeA, writable: true }] }), ctx(l.id));
+    expect((await res.json()).folders).toEqual([{ path: codeA, writable: false, locked: true, unavailable: false }]);
+  });
+
   it('rejects a relative path, a missing path, a file, / and the home folder (400); nothing stored', async () => {
     const { repo } = routeSetup();
     const l = repo.createLesson('L');
@@ -242,9 +257,9 @@ describe('who gets the folders', () => {
 describe('migration v4', () => {
   it('adds lesson_folders and changed_files columns', () => {
     const db = openDb(':memory:');
-    expect(db.pragma('user_version', { simple: true })).toBe(8);
+    expect(db.pragma('user_version', { simple: true })).toBe(9);
     const cols = (t: string) => (db.prepare(`PRAGMA table_info(${t})`).all() as { name: string }[]).map((c) => c.name);
-    expect(cols('lesson_folders')).toEqual(['lesson_id', 'path', 'writable', 'added_at', 'machine']);
+    expect(cols('lesson_folders')).toEqual(['lesson_id', 'path', 'writable', 'added_at', 'machine', 'locked']);
     expect(cols('messages')).toContain('changed_files');
     expect(cols('side_turns')).toContain('changed_files');
   });

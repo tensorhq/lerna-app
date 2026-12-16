@@ -17,7 +17,10 @@ export type Message = { id: string; lessonId: string; seq: number; role: 'user' 
   createdAt: number };
 export type MessageAnchor = { messageId: string; exact: string; prefix: string; suffix: string };
 export type PaperAnchor = { kind: 'paper'; paperId: string; page: number; exact: string; prefix: string; suffix: string };
-export type Anchor = MessageAnchor | PaperAnchor;
+export type CodeAnchor = { kind: 'code'; repoId: string; path: string; startLine: number; endLine: number; exact: string; prefix: string; suffix: string };
+export type Anchor = MessageAnchor | PaperAnchor | CodeAnchor;
+export const isCodeAnchor = (a: Anchor): a is CodeAnchor => 'kind' in a && a.kind === 'code';
+export const isMessageAnchor = (a: Anchor): a is MessageAnchor => 'messageId' in a;
 export const isPaperAnchor = (a: Anchor): a is PaperAnchor => 'kind' in a && a.kind === 'paper';
 export type PaperMeta = { id: string; arxivId: string; version: number; title: string; authors: string[];
   published: string; abstract: string; url: string };
@@ -38,7 +41,13 @@ export type Folder = {
   writable: boolean;
   /** Set in folder lists: not passed to Claude now (checked on the other machine, or gone). */
   unavailable?: boolean;
+  /** The repo's clone: always read-only, can't be removed (see repo.replaceFolders). */
+  locked?: boolean;
 };
+/** A GitHub repository cloned on the machine where Claude runs; `id` is `<owner>__<repo>@<sha12>`. */
+export type Repo = { id: string; machine: string; owner: string; name: string; ref: string | null; sha: string;
+  subpath: string; dir: string; description: string; language: string | null; defaultBranch: string;
+  sizeKb: number; url: string; clonedAt: number };
 /** One outline step's notes. `generation` increments on every write (optimistic concurrency). */
 export type Note = { lessonId: string; stepId: string; body: string; margins: Record<string, string>;
   status: 'draft' | 'final'; basedOn: string; generation: number; updatedAt: number };

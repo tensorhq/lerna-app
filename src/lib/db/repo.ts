@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { machineOf, type Db } from './db';
 import type { CellRef, CellStatus, CodeCell, Install, LessonPackage, RunOutput } from '../run/types';
-import type { Anchor, Book, ChapterExtras, Folder, Lesson, LessonView, Message, Note, OutlineStep, Paper, Segment, SideQuestion, SideTurn } from '../types';
+import type { Anchor, Book, ChapterExtras, Folder, Lesson, LessonView, Message, Note, OutlineStep, Paper, Repo as RepoRow, Segment, SideQuestion, SideTurn } from '../types';
 
 type Row = Record<string, any>;
 
@@ -35,6 +35,12 @@ const paperOf = (r: Row): Paper => ({
   id: r.id, arxivId: r.arxiv_id, version: r.version, title: r.title, authors: JSON.parse(r.authors) as string[],
   published: r.published, abstract: r.abstract, url: r.url, hasSource: r.has_source === 1, pages: r.pages,
   fetchedAt: r.fetched_at,
+});
+
+const repoOf = (r: Row): RepoRow => ({
+  id: r.id, machine: r.machine, owner: r.owner, name: r.name, ref: r.ref ?? null, sha: r.sha, subpath: r.subpath,
+  dir: r.dir, description: r.description ?? '', language: r.language ?? null, defaultBranch: r.default_branch ?? '',
+  sizeKb: r.size_kb ?? 0, url: r.url, clonedAt: r.cloned_at,
 });
 
 const noteOf = (r: Row): Note => ({
@@ -83,9 +89,10 @@ export function createRepo(db: Db) {
     (db.prepare('SELECT * FROM lessons WHERE book_id = ? ORDER BY position_in_book, created_at, rowid').all(bookId) as Row[]).map(lessonOf);
   const getSetting = (key: string): string | null =>
     (db.prepare('SELECT value FROM settings WHERE key = ?').get(key) as Row | undefined)?.value ?? null;
+  const folderOf = (r: Row): Folder => (r.locked === 1 ? { path: r.path, writable: false, locked: true } : { path: r.path, writable: r.writable === 1 });
   const folderRows = (lessonId: string) =>
-    db.prepare('SELECT path, writable, machine FROM lesson_folders WHERE lesson_id = ? ORDER BY added_at, rowid').all(lessonId) as Row[];
-  const listFolders = (lessonId: string): Folder[] => folderRows(lessonId).map((r) => ({ path: r.path, writable: r.writable === 1 }));
+    db.prepare('SELECT path, writable, machine, locked FROM lesson_folders WHERE lesson_id = ? ORDER BY added_at, rowid').all(lessonId) as Row[];
+  const listFolders = (lessonId: string): Folder[] => folderRows(lessonId).map((r) => folderOf(r));
   /**
    * A folder can be used when it was checked on the machine Claude runs on now and, on this computer,
    * is still a directory. (Over SSH nothing is re-checked per run; saving the list re-checks it.)
@@ -252,12 +259,12 @@ export function createRepo(db: Db) {
     /** The folders Claude may be given now (see `usable`): what runs and the folders note use. */
     usableFolders(lessonId: string): Folder[] {
       const m = machine();
-      return folderRows(lessonId).filter((r) => usable(r, m)).map((r) => ({ path: r.path, writable: r.writable === 1 }));
+      return folderRows(lessonId).filter((r) => usable(r, m)).map((r) => folderOf(r));
     },
     /** Every folder, with `unavailable` set for those not passed to Claude now (for the folder list). */
     folderStatus(lessonId: string): Folder[] {
       const m = machine();
-      return folderRows(lessonId).map((r) => ({ path: r.path, writable: r.writable === 1, unavailable: !usable(r, m) }));
+      return folderRows(lessonId).map((r) => ({ ...folderOf(r), unavailable: !usable(r, m) }));
     },
     /** Adds a folder checked on the machine Claude runs on now. */
     addFolder(lessonId: string, path: string, writable = false): void {
@@ -265,10 +272,10 @@ export function createRepo(db: Db) {
         .run(lessonId, path, writable ? 1 : 0, now(), machine());
     },
     setWritable(lessonId: string, path: string, writable: boolean): void {
-      db.prepare('UPDATE lesson_folders SET writable = ? WHERE lesson_id = ? AND path = ?').run(writable ? 1 : 0, lessonId, path);
+      db.prepare('UPDATE lesson_folders SET writable = ? WHERE lesson_id = ? AND path = ? AND locked = 0').run(writable ? 1 : 0, lessonId, path);
     },
     removeFolder(lessonId: string, path: string): void {
-      db.prepare('DELETE FROM lesson_folders WHERE lesson_id = ? AND path = ?').run(lessonId, path);
+      db.prepare('DELETE FROM lesson_folders WHERE lesson_id = ? AND path = ? AND locked = 0').run(lessonId, path);
     },
     /**
      * Makes `folders` the lesson's folders (kept ones keep their place). When anything changed, the lesson's
@@ -277,21 +284,28 @@ export function createRepo(db: Db) {
      * (they were just checked there), except stored ones in `unchecked`, which keep their tag. Returns
      * whether anything changed.
      */
-    replaceFolders(lessonId: string, folders: Folder[], unchecked: Set<string> = new Set()): boolean {
+    replaceFolders(lessonId: string, requested: Folder[], unchecked: Set<string> = new Set()): boolean {
       return db.transaction(() => {
         const m = machine();
         const before = folderRows(lessonId);
+        // The repo's clone stays, read-only, whatever was asked (re-added from the lesson's repo if missing).
+        const locked = new Map<string, string>();
+        for (const r of before) if (r.locked === 1) locked.set(r.path, r.machine);
+        const lr = db.prepare('SELECT r.dir, r.machine FROM lesson_repos lr JOIN repos r ON r.id = lr.repo_id AND r.machine = lr.machine WHERE lr.lesson_id = ?').get(lessonId) as Row | undefined;
+        if (lr && !locked.has(lr.dir)) locked.set(lr.dir, lr.machine);
+        const folders: Folder[] = [...requested.filter((f) => !locked.has(f.path)), ...[...locked.keys()].map((p) => ({ path: p, writable: false, locked: true }))];
         const was = new Map(before.map((r) => [r.path as string, r.machine as string | null]));
         // A stored folder kept without a check (it is unavailable now) keeps the machine it was checked on.
-        const tag = (p: string) => (unchecked.has(p) && was.has(p) ? was.get(p)! : m);
+        const tag = (p: string) => (locked.has(p) ? locked.get(p)! : unchecked.has(p) && was.has(p) ? was.get(p)! : m);
         const key = (fs: { path: string; writable: boolean; machine: string | null }[]) =>
           JSON.stringify([...fs].map((f) => [f.path, f.writable, f.machine]).sort());
         if (key(before.map((r) => ({ path: r.path, writable: r.writable === 1, machine: r.machine }))) === key(folders.map((f) => ({ ...f, machine: tag(f.path) })))) return false;
         const want = new Map(folders.map((f) => [f.path, f.writable]));
         for (const f of before) if (!want.has(f.path)) db.prepare('DELETE FROM lesson_folders WHERE lesson_id = ? AND path = ?').run(lessonId, f.path);
         const add = db.prepare('INSERT INTO lesson_folders (lesson_id, path, writable, added_at, machine) VALUES (?, ?, ?, ?, ?) ON CONFLICT (lesson_id, path) DO UPDATE SET writable = excluded.writable, machine = excluded.machine');
+        const lock = db.prepare('UPDATE lesson_folders SET locked = 1, writable = 0 WHERE lesson_id = ? AND path = ?');
         const t = now();
-        folders.forEach((f, i) => add.run(lessonId, f.path, f.writable ? 1 : 0, t + i, tag(f.path)));
+        folders.forEach((f, i) => { add.run(lessonId, f.path, f.writable ? 1 : 0, t + i, tag(f.path)); if (locked.has(f.path)) lock.run(lessonId, f.path); });
         db.prepare('UPDATE lessons SET claude_session_id = NULL WHERE id = ?').run(lessonId);
         db.prepare('UPDATE side_questions SET claude_session_id = NULL WHERE lesson_id = ?').run(lessonId);
         return true;
@@ -376,6 +390,32 @@ export function createRepo(db: Db) {
     lessonPaper(lessonId: string): Paper | null {
       const r = db.prepare('SELECT p.* FROM papers p JOIN lesson_papers lp ON lp.paper_id = p.id WHERE lp.lesson_id = ?').get(lessonId) as Row | undefined;
       return r ? paperOf(r) : null;
+    },
+    putRepo(r: RepoRow): void {
+      db.prepare(`INSERT INTO repos (id, machine, owner, name, ref, sha, subpath, dir, description, language, default_branch, size_kb, url, cloned_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id, machine) DO UPDATE SET owner = excluded.owner, name = excluded.name, ref = excluded.ref, sha = excluded.sha,
+          subpath = excluded.subpath, dir = excluded.dir, description = excluded.description, language = excluded.language,
+          default_branch = excluded.default_branch, size_kb = excluded.size_kb, url = excluded.url, cloned_at = excluded.cloned_at`)
+        .run(r.id, r.machine, r.owner, r.name, r.ref, r.sha, r.subpath, r.dir, r.description, r.language, r.defaultBranch, r.sizeKb, r.url, r.clonedAt);
+    },
+    getRepo(id: string, machine: string): RepoRow | null {
+      const r = db.prepare('SELECT * FROM repos WHERE id = ? AND machine = ?').get(id, machine) as Row | undefined;
+      return r ? repoOf(r) : null;
+    },
+    /** Attaches the repo to the lesson, with its clone dir as a locked (read-only, unremovable) folder. */
+    setLessonRepo(lessonId: string, r: RepoRow): void {
+      db.transaction(() => {
+        db.prepare('INSERT INTO lesson_repos (lesson_id, repo_id, machine) VALUES (?, ?, ?) ON CONFLICT(lesson_id) DO UPDATE SET repo_id = excluded.repo_id, machine = excluded.machine')
+          .run(lessonId, r.id, r.machine);
+        db.prepare('INSERT INTO lesson_folders (lesson_id, path, writable, added_at, machine, locked) VALUES (?, ?, 0, ?, ?, 1) ON CONFLICT (lesson_id, path) DO UPDATE SET writable = 0, locked = 1, machine = excluded.machine')
+          .run(lessonId, r.dir, now(), r.machine);
+      })();
+    },
+    /** The lesson's repo; `available` when it was cloned on the machine Claude runs on now. */
+    lessonRepo(lessonId: string): (RepoRow & { available: boolean }) | null {
+      const r = db.prepare('SELECT r.* FROM repos r JOIN lesson_repos lr ON lr.repo_id = r.id AND lr.machine = r.machine WHERE lr.lesson_id = ?').get(lessonId) as Row | undefined;
+      return r ? { ...repoOf(r), available: r.machine === machine() } : null;
     },
     listCells(lessonId: string): CodeCell[] {
       return (db.prepare('SELECT * FROM code_cells WHERE lesson_id = ? ORDER BY message_id, block_index').all(lessonId) as Row[]).map(cellOf);

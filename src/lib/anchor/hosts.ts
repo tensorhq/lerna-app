@@ -1,5 +1,5 @@
 import { textQuote } from '@/lib/anchor/textQuote';
-import { isPaperAnchor, type Anchor } from '@/lib/types';
+import { isMessageAnchor, isPaperAnchor, type Anchor } from '@/lib/types';
 
 /**
  * Anchor hosts: the elements whose `plainText` anchors are offsets into. A finished teacher message
@@ -14,6 +14,7 @@ export function hostFor(surface: HTMLElement, a: Anchor): HTMLElement | null {
       `[data-paper-text][data-paper-id="${CSS.escape(a.paperId)}"][data-page="${a.page}"]`,
     );
   }
+  if (!isMessageAnchor(a)) return null;
   return surface.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(a.messageId)}"]`);
 }
 
