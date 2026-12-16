@@ -14,6 +14,9 @@ import { machineFor } from '@/lib/run/machine';
 import { createRunService, runTimeoutMs } from '@/lib/run/service';
 import { readPaperText } from '@/lib/paper/store';
 import { createPaperFetcher } from '@/lib/paper/fetch';
+import { createRepoService } from '@/lib/repo/service';
+import { githubApi } from '@/lib/repo/meta';
+import { localHost, sshHost } from '@/lib/repo/host';
 import { createSessionPool, type RunnerSession } from '@/lib/run/session';
 
 function build() {
@@ -45,7 +48,15 @@ function build() {
   });
   notes.resumeRecent();
   const papers = createPaperFetcher({ repo });
-  return { repo, runner, lessons, side, notes, envs, runs, papers };
+  const repos = createRepoService({
+    db: repo,
+    api: githubApi(),
+    host: () => {
+      const cfg = claudeConfig(repo.getSetting);
+      return cfg.transport === 'ssh' ? sshHost(cfg.host, cfg.installId) : localHost();
+    },
+  });
+  return { repo, runner, lessons, side, notes, envs, runs, papers, repos };
 }
 
 // One session pool per process (it registers onShutdown; HMR must not create more). Its start goes to the
