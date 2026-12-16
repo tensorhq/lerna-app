@@ -52,9 +52,16 @@ export function localHost(): RepoHost {
     async readFile(abs, maxBytes) {
       let fd: number | null = null;
       try {
-        // Never read through a symlink that leaves the repos folder.
+        // Stay inside the one clone the path names: not .tmp-*, not through a symlink to another clone or out of the repos folder.
         const root = fs.realpathSync(path.join(lernaHome(), 'repos'));
-        if (!fs.realpathSync(abs).startsWith(root + path.sep)) return null;
+        const real = fs.realpathSync(abs);
+        const rel = path.relative(root, real);
+        const first = rel.split(path.sep)[0];
+        if (!rel || rel.startsWith('..') || path.isAbsolute(rel) || first.startsWith('.')) return null;
+        if (!real.startsWith(path.join(root, first) + path.sep)) return null;
+        // The clone the caller named (from the path as given) must be the clone the real path is in.
+        const named = path.relative(path.join(lernaHome(), 'repos'), path.resolve(abs)).split(path.sep)[0];
+        if (named !== first) return null;
         fd = fs.openSync(abs, 'r');
         if (!fs.fstatSync(fd).isFile()) return null;
         const buf = Buffer.alloc(maxBytes + 1);
@@ -114,11 +121,14 @@ export function sshHost(host: string, installId: string, run: RemoteRun = sshRun
     async readFile(abs, maxBytes) {
       try {
         const root = await self.root();
-        // The folder is resolved on the server (cd -P) and must be inside the repos folder; the file itself must not be a symlink.
-        const script = `p=$1; r=$2; n=$3; d=$(cd -P -- "$(dirname -- "$p")" 2>/dev/null && pwd -P) || exit 3; case "$d/" in "$r"/*) ;; *) exit 4;; esac; f="$d/$(basename -- "$p")"; [ -f "$f" ] && [ ! -L "$f" ] || exit 5; head -c "$n" "$f" | base64`;
+        // The folder is resolved on the server (cd -P) and must stay inside the clone the path names (the first component under the repos root, never .tmp-*); the file itself must not be a symlink.
+        const script = `p=$1; r=$2; n=$3; case "$p" in "$r"/*) ;; *) exit 6;; esac; rel=\${p#"$r"/}; c=\${rel%%/*}; case "$c" in .*|"") exit 7;; esac; d=$(cd -P -- "$(dirname -- "$p")" 2>/dev/null && pwd -P) || exit 3; case "$d/" in "$r/$c"/*) ;; *) exit 4;; esac; f="$d/$(basename -- "$p")"; [ -f "$f" ] && [ ! -L "$f" ] || exit 5; printf '%s\\n' ${MARK}; head -c "$n" "$f" | base64 | tr -d '\\n'`;
         const r = await run(host, `sh -c ${shellQuote(script)} sh ${shellQuote(abs)} ${shellQuote(root)} ${maxBytes + 1}`, undefined, undefined, Math.ceil(((maxBytes + 1) * 4) / 3) + 4096);
         if (r.code !== 0 || r.truncated) return null;
-        return Buffer.from(r.stdout.replace(/\s+/g, ''), 'base64');
+        const lines = r.stdout.split('\n').map((l) => l.replace(/\r$/, ''));
+        const i = lines.indexOf(MARK);
+        if (i < 0) return null; // no marker: can't tell the file from a banner
+        return Buffer.from(lines.slice(i + 1).join(''), 'base64');
       } catch {
         return null;
       }

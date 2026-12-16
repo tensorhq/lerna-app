@@ -35,6 +35,7 @@ export async function cloneRepo(
   if (!parseGithubRef(name, { bare: true }) || !/^[0-9a-f]{40}$/i.test(sha) || (ref !== null && (ref.startsWith('-') || /[\0\n\r]/.test(ref)))) {
     throw new RepoError('bad-ref', `That isn't a repo or ref Lerna can read: ${name}${ref ? `@${ref}` : ''}`);
   }
+  if (useGh && h.machine === 'local' && !args.ghPath) throw new RepoError('failed', `Couldn't clone ${name}: the GitHub CLI's location isn't known on this Mac.`);
   const root = await h.root();
   const tmp = `${root}/.tmp-${crypto.randomBytes(6).toString('hex')}`;
   const finalDir = `${root}/${repoId(owner, repo, sha)}`;

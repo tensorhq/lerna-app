@@ -68,11 +68,11 @@ describe('cloneRepo', () => {
   });
   it('failed clone leaves nothing behind', async () => {
     const h = fakeHost({ fail: 'clone' });
-    await expect(cloneRepo(h, { owner: 'a', repo: 'b', ref: null, sha: SHA, useGh: true })).rejects.toBeInstanceOf(RepoError);
+    await expect(cloneRepo(h, { owner: 'a', repo: 'b', ref: null, sha: SHA, useGh: true, ghPath: '/bin/gh' })).rejects.toBeInstanceOf(RepoError);
     expect(h.calls.at(-1)!.argv.slice(0, 2)).toEqual(['rm', '-rf']);
   });
   it('words a failure with the first stderr line', async () => {
-    await expect(cloneRepo(fakeHost({ fail: 'clone' }), { owner: 'a', repo: 'b', ref: null, sha: SHA, useGh: true }))
+    await expect(cloneRepo(fakeHost({ fail: 'clone' }), { owner: 'a', repo: 'b', ref: null, sha: SHA, useGh: true, ghPath: '/bin/gh' }))
       .rejects.toMatchObject({ code: 'failed', message: "Couldn't clone a/b: fatal: nope" });
   });
   it('rejects a clone whose HEAD is not the resolved commit', async () => {
@@ -84,6 +84,10 @@ describe('cloneRepo', () => {
     const h = fakeHost({ fail: 'clone', machine: 'ssh:box', stderr: 'fatal: could not read Username for https://github.com' });
     await expect(cloneRepo(h, { owner: 'a', repo: 'b', ref: null, sha: SHA, useGh: false }))
       .rejects.toMatchObject({ code: 'no-gh', message: expect.stringContaining('gh auth login') });
+  });
+  it('needs the absolute gh path for a local clone with gh', async () => {
+    await expect(cloneRepo(fakeHost(), { owner: 'a', repo: 'b', ref: null, sha: SHA, useGh: true })).rejects.toMatchObject({ code: 'failed' });
+    await expect(cloneRepo(fakeHost({ machine: 'ssh:box' }), { owner: 'a', repo: 'b', ref: null, sha: SHA, useGh: true })).resolves.toBeTruthy();
   });
   it('refuses a ref that looks like an option', async () => {
     await expect(cloneRepo(fakeHost(), { owner: 'a', repo: 'b', ref: '--upload-pack=x', sha: SHA, useGh: false })).rejects.toMatchObject({ code: 'bad-ref' });
@@ -135,10 +139,45 @@ describe('sshHost with hostile values', () => {
     const h = sshHost('box', 'i', async () => ({ code: 0, stdout: 'a\0', stderr: '', truncated: true }));
     expect((await h.run(['git', 'ls-files', '-z'])).code).not.toBe(0);
   });
-  it('readFile returns exact bytes via base64', async () => {
+  it('readFile returns exact bytes via base64, ignoring a banner before the marker', async () => {
     const bytes = Buffer.from([0, 255, 1, 2]);
-    const h = sshHost('box', 'i', async (_h, cmd) => ({ code: 0, stdout: cmd.includes('base64') ? bytes.toString('base64') + '\n' : '/r\n', stderr: '' }));
-    expect(await h.readFile('/r/x', 10)).toEqual(bytes);
+    const h = sshHost('box', 'i', async (_h, cmd) => ({ code: 0, stdout: cmd.includes('base64') ? `Welcome AAAA\nLERNA-OUT-BEGIN\n${bytes.toString('base64')}` : '/r\n', stderr: '' }));
+    expect(await h.readFile('/r/c/x', 10)).toEqual(bytes);
+  });
+  it('readFile is null without the marker', async () => {
+    const h = sshHost('box', 'i', async (_h, cmd) => ({ code: 0, stdout: cmd.includes('base64') ? 'AAAA' : '/r\n', stderr: '' }));
+    expect(await h.readFile('/r/c/x', 10)).toBeNull();
+  });
+  it('readFile strips base64 line wraps on the server and sizes the cap for them', async () => {
+    let cmd = '';
+    let cap = 0;
+    const h = sshHost('box', 'i', async (_h, c, _s, _t, m) => { if (c.includes('base64')) { cmd = c; cap = m ?? 0; } return { code: 0, stdout: '/r\n', stderr: '' }; });
+    await h.readFile('/r/c/x', 1 << 20);
+    expect(cmd).toContain('| tr -d');
+    expect(cap).toBeGreaterThan(Math.ceil(((1 << 20) + 1) * 4 / 3));
+  });
+  it('readFile script confines to one clone and really works under sh', async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lerna-ssh-'));
+    try {
+      const root = fs.realpathSync(tmp);
+      fs.mkdirSync(`${root}/c1/d`, { recursive: true });
+      fs.mkdirSync(`${root}/c2`);
+      fs.mkdirSync(`${root}/.tmp-x`);
+      fs.writeFileSync(`${root}/c1/d/f`, 'hello');
+      fs.writeFileSync(`${root}/c2/g`, 'other');
+      fs.writeFileSync(`${root}/.tmp-x/t`, 'tmp');
+      fs.symlinkSync(`${root}/c2`, `${root}/c1/sib`);
+      fs.symlinkSync(`${root}/c1/d/f`, `${root}/c1/ln`);
+      const h = sshHost('box', 'i', async (_h, cmd) => {
+        if (!/base64/.test(cmd)) return { code: 0, stdout: `${root}\n`, stderr: '' };
+        try { return { code: 0, stdout: execFileSync('sh', ['-c', cmd], { encoding: 'utf8' }), stderr: '' }; } catch (e) { return { code: (e as { status: number }).status, stdout: '', stderr: '' }; }
+      });
+      expect((await h.readFile(`${root}/c1/d/f`, 100))?.toString()).toBe('hello');
+      expect(await h.readFile(`${root}/c1/sib/g`, 100)).toBeNull();
+      expect(await h.readFile(`${root}/c1/ln`, 100)).toBeNull();
+      expect(await h.readFile(`${root}/.tmp-x/t`, 100)).toBeNull();
+      expect(await h.readFile(`${root}/c1/../c2/g`, 100)).toBeNull();
+    } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
   });
 });
 
@@ -158,6 +197,16 @@ describe('localHost', () => {
       expect((await h.readFile(path.join(clone, 'ok.txt'), 100))?.toString()).toBe('fine');
       expect(await h.readFile(path.join(clone, 'README.md'), 100)).toBeNull();
       expect(await h.readFile(path.join(clone, 'linkdir', 'secret'), 100)).toBeNull();
+      // a symlink from one clone into a sibling clone, and a .tmp-* folder
+      const sib = path.join(await h.root(), 'c__d@456');
+      fs.mkdirSync(sib);
+      fs.writeFileSync(path.join(sib, 'x'), 'sibling');
+      fs.symlinkSync(sib, path.join(clone, 'tosib'));
+      expect(await h.readFile(path.join(clone, 'tosib', 'x'), 100)).toBeNull();
+      expect((await h.readFile(path.join(sib, 'x'), 100))?.toString()).toBe('sibling');
+      fs.mkdirSync(path.join(await h.root(), '.tmp-abc'));
+      fs.writeFileSync(path.join(await h.root(), '.tmp-abc', 'y'), 'y');
+      expect(await h.readFile(path.join(await h.root(), '.tmp-abc', 'y'), 100)).toBeNull();
     } finally {
       if (prev === undefined) delete process.env.LERNA_HOME; else process.env.LERNA_HOME = prev;
       fs.rmSync(tmp, { recursive: true, force: true });
