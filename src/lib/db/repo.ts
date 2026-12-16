@@ -406,16 +406,16 @@ export function createRepo(db: Db) {
     /** Attaches the repo to the lesson, with its clone dir as a locked (read-only, unremovable) folder. */
     setLessonRepo(lessonId: string, r: RepoRow): void {
       db.transaction(() => {
-        db.prepare('INSERT INTO lesson_repos (lesson_id, repo_id, machine) VALUES (?, ?, ?) ON CONFLICT(lesson_id) DO UPDATE SET repo_id = excluded.repo_id, machine = excluded.machine')
-          .run(lessonId, r.id, r.machine);
+        db.prepare('INSERT INTO lesson_repos (lesson_id, repo_id, machine, subpath, ref) VALUES (?, ?, ?, ?, ?) ON CONFLICT(lesson_id) DO UPDATE SET repo_id = excluded.repo_id, machine = excluded.machine, subpath = excluded.subpath, ref = excluded.ref')
+          .run(lessonId, r.id, r.machine, r.subpath, r.ref);
         db.prepare('INSERT INTO lesson_folders (lesson_id, path, writable, added_at, machine, locked) VALUES (?, ?, 0, ?, ?, 1) ON CONFLICT (lesson_id, path) DO UPDATE SET writable = 0, locked = 1, machine = excluded.machine')
           .run(lessonId, r.dir, now(), r.machine);
       })();
     },
     /** The lesson's repo; `available` when it was cloned on the machine Claude runs on now. */
     lessonRepo(lessonId: string): (RepoRow & { available: boolean }) | null {
-      const r = db.prepare('SELECT r.* FROM repos r JOIN lesson_repos lr ON lr.repo_id = r.id AND lr.machine = r.machine WHERE lr.lesson_id = ?').get(lessonId) as Row | undefined;
-      return r ? { ...repoOf(r), available: r.machine === machine() } : null;
+      const r = db.prepare('SELECT r.*, lr.subpath AS lr_subpath, lr.ref AS lr_ref FROM repos r JOIN lesson_repos lr ON lr.repo_id = r.id AND lr.machine = r.machine WHERE lr.lesson_id = ?').get(lessonId) as Row | undefined;
+      return r ? { ...repoOf(r), subpath: r.lr_subpath, ref: r.lr_ref ?? null, available: r.machine === machine() } : null;
     },
     listCells(lessonId: string): CodeCell[] {
       return (db.prepare('SELECT * FROM code_cells WHERE lesson_id = ? ORDER BY message_id, block_index').all(lessonId) as Row[]).map(cellOf);

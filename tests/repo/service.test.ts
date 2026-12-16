@@ -64,7 +64,36 @@ describe('repos.get', () => {
     const r = await s.get('https://github.com/a/b/tree/main/docs');
     expect(clone).toHaveBeenCalledTimes(1);
     expect(r).toMatchObject({ ref: 'main', subpath: 'docs', machine: 'local', url: 'https://github.com/a/b', clonedAt: 7 });
-    expect(db.getRepo(r.id, 'local')?.subpath).toBe('docs');
+    expect(db.getRepo(r.id, 'local')?.subpath).toBe('');
+    expect(db.getRepo(r.id, 'local')?.ref).toBeNull();
+  });
+  it('a reused get returns the requested subpath while the stored row is unchanged', async () => {
+    const s = make();
+    const first = await s.get('https://github.com/a/b/tree/main/src');
+    const second = await s.get('https://github.com/a/b/tree/main/docs');
+    expect(first.subpath).toBe('src');
+    expect(second.subpath).toBe('docs');
+    expect(db.getRepo(first.id, 'local')?.subpath).toBe('src');
+  });
+  it('two lessons keep their own subpath of one stored repo', async () => {
+    const s = make();
+    const a = await s.get('https://github.com/a/b/tree/main/src');
+    const b = await s.get('https://github.com/a/b/tree/main/docs');
+    const l1 = db.createLesson('one');
+    const l2 = db.createLesson('two');
+    db.setLessonRepo(l1.id, a);
+    db.setLessonRepo(l2.id, b);
+    expect(db.lessonRepo(l1.id)).toMatchObject({ subpath: 'src', ref: 'main' });
+    expect(db.lessonRepo(l2.id)).toMatchObject({ subpath: 'docs', ref: 'main' });
+  });
+  it('clones again when the stored clone folder is gone', async () => {
+    const s = make();
+    await s.get('https://github.com/a/b');
+    expect(clone).toHaveBeenCalledTimes(1);
+    host.run = vi.fn(async (argv: string[]) => ({ code: argv[0] === 'test' ? 1 : 0, stdout: '', stderr: '' })) as never;
+    await s.get('https://github.com/a/b');
+    expect(clone).toHaveBeenCalledTimes(2);
+    expect(host.run).toHaveBeenCalledWith(['test', '-d', `/r/a__b@${'a'.repeat(12)}`]);
   });
   it('records no ref when none was given, and a decoded ref and subpath from /tree/', async () => {
     const s = make();
@@ -129,7 +158,7 @@ describe('repos.readFile', () => {
   });
   it('tree is null for an unknown repo', async () => {
     const { s, id } = await open();
-    expect(s.tree(id)).toEqual({ files: FILES, subpath: '' });
+    expect(s.tree(id)).toEqual({ files: FILES });
     expect(s.tree('zzz')).toBeNull();
   });
 });

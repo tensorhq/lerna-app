@@ -25,7 +25,7 @@ beforeEach(() => {
         if (ref === 'boom') throw new Error('x');
         return { id: ID };
       },
-      tree: (id: string) => (id === ID ? { files: FILES, subpath: '' } : null),
+      tree: (id: string) => (id === ID ? { files: FILES } : null),
       readFile: async (_id: string, p: string) => {
         if (!known.has(p)) throw new RepoError('bad-ref', 'no');
         readCalls.push(p);
@@ -64,7 +64,7 @@ describe('POST /api/repos', () => {
 describe('GET /api/repos/[rid]/tree', () => {
   it('lists files', async () => {
     const res = await getTree(new Request('http://x'), ctx(encodeURIComponent(ID)));
-    expect(await res.json()).toEqual({ files: FILES, subpath: '' });
+    expect(await res.json()).toEqual({ files: FILES });
   });
   it('404 for an unknown repo', async () => {
     expect((await getTree(new Request('http://x'), ctx('nope'))).status).toBe(404);

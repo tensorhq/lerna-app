@@ -23,7 +23,7 @@ export function createRepoService(deps: Deps) {
   const { db, api } = deps;
   const clone = deps.clone ?? cloneRepo;
   const now = deps.now ?? Date.now;
-  const inflight = new Map<string, Promise<{ dir: string; files: string[] }>>();
+  const inflight = new Map<string, Promise<{ dir: string; files: string[]; stored: Repo | null }>>();
 
   async function ghOn(h: RepoHost): Promise<boolean> {
     if (h.machine === 'local') return api.authed();
@@ -33,18 +33,18 @@ export function createRepoService(deps: Deps) {
   }
 
   /** The stored clone if its file list is still here, else one clone (concurrent callers share it). */
-  function ensure(h: RepoHost, info: { owner: string; repo: string }, ref: string | null, sha: string): Promise<{ dir: string; files: string[] }> {
+  async function ensure(h: RepoHost, info: { owner: string; repo: string }, ref: string | null, sha: string): Promise<{ dir: string; files: string[]; stored: Repo | null }> {
     const id = repoId(info.owner, info.repo, sha);
     const files = readIndex(id, h.machine);
     const stored = db.getRepo(id, h.machine);
-    if (stored && files) return Promise.resolve({ dir: stored.dir, files });
+    if (stored && files && (await h.run(['test', '-d', stored.dir]).catch(() => null))?.code === 0) return { dir: stored.dir, files, stored };
     const key = `${id}\0${h.machine}`;
     const running = inflight.get(key);
     if (running) return running;
     const p = (async () => {
       const r = await clone(h, { owner: info.owner, repo: info.repo, ref, sha, useGh: await ghOn(h), ghPath: api.ghPath() });
       writeIndex(id, h.machine, r.files);
-      return r;
+      return { ...r, stored };
     })();
     inflight.set(key, p);
     const done = () => { inflight.delete(key); };
@@ -85,25 +85,27 @@ export function createRepoService(deps: Deps) {
       if (!sha) throw new RepoError('not-found', `GitHub has no commit to read in ${owner}/${name}.`);
 
       const h = deps.host();
-      const { dir, files } = await ensure(h, info, ref, sha);
+      const { dir, files, stored } = await ensure(h, info, ref, sha);
       if (subpath && !files.some((f) => f.startsWith(`${subpath}/`))) {
         throw new RepoError('bad-subpath', `There's no folder ${subpath} in ${owner}/${name} at ${ref ?? info.defaultBranch}.`);
       }
+      // The stored row keeps the first ref and subpath as defaults; this request's own go on what is returned
+      // (a lesson stores them with setLessonRepo).
       const row: Repo = {
         id: repoId(owner, name, sha), machine: h.machine, owner, name, ref, sha, subpath, dir,
         description: info.description, language: info.language, defaultBranch: info.defaultBranch,
         sizeKb: info.sizeKb, url: `https://github.com/${owner}/${name}`, clonedAt: now(),
       };
-      db.putRepo(row);
+      db.putRepo(stored ? { ...stored, dir, clonedAt: stored.dir === dir ? stored.clonedAt : row.clonedAt } : row);
       return row;
     },
 
-    /** The repo's file list and the subpath it was opened at, on the current machine; null if unknown. */
-    tree(id: string): { files: string[]; subpath: string } | null {
+    /** The repo's file list on the current machine; null if unknown. */
+    tree(id: string): { files: string[] } | null {
       const h = deps.host();
       const row = db.getRepo(id, h.machine);
       const files = row ? readIndex(id, h.machine) : null;
-      return row && files ? { files, subpath: row.subpath } : null;
+      return row && files ? { files } : null;
     },
 
     async readFile(id: string, path: string): Promise<RepoFile> {
