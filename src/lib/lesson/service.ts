@@ -3,14 +3,14 @@ import type { ClaudeRunner } from '@/lib/claude/runner';
 import type { ClaudeEvent } from '@/lib/claude/stream';
 import { collectChanges, runWithSession } from '@/lib/claude/session';
 import type { RunOpts } from '@/lib/claude/args';
-import { PAPER_MAX_STEPS, PAPER_SYSTEM, TEACHER_SYSTEM, foldersNote, lessonContext, outlineAgainPrompt, outlinePrompt, paperOutlineAgainPrompt, paperStartPrompt } from '@/lib/teacher/prompts';
+import { PAPER_MAX_STEPS, PAPER_SYSTEM, REPO_SYSTEM, TEACHER_SYSTEM, foldersNote, lessonContext, outlineAgainPrompt, outlinePrompt, paperOutlineAgainPrompt, paperStartPrompt, repoOutlineAgainPrompt, repoStartPrompt } from '@/lib/teacher/prompts';
 import { extractStepDone, newStepId, parseOutline } from '@/lib/teacher/outline';
 import { segmentReply } from '@/lib/notes/segments';
 import { detach } from '@/lib/detach';
 import { buildSideBlock } from '@/lib/teacher/sideBlock';
 import { unreportedCodeRuns } from '@/lib/run/codeRuns';
 import { readPaperText } from '@/lib/paper/store';
-import type { Folder, Lesson, Message, OutlineStep, Paper } from '@/lib/types';
+import type { Folder, Lesson, Message, OutlineStep, Paper, Repo as RepoInfo } from '@/lib/types';
 
 export class BusyError extends Error {
   constructor() { super('A turn is already running for this lesson'); this.name = 'BusyError'; }
@@ -44,8 +44,9 @@ export function folderOpts(folders: Folder[]): Pick<RunOpts, 'readDirs' | 'write
   return { readDirs: folders.map((f) => f.path), ...(writeDirs.length ? { writeDirs } : {}) };
 }
 
-/** The system prompt for every Claude run of a lesson: paper coaching for a paper lesson. */
+/** The system prompt for every Claude run of a lesson: paper coaching for a paper lesson, the repo guide for a repo lesson. */
 export function systemFor(repo: Repo, lessonId: string): string {
+  if (repo.lessonRepo(lessonId)) return REPO_SYSTEM;
   return repo.lessonPaper(lessonId) ? PAPER_SYSTEM : TEACHER_SYSTEM;
 }
 
@@ -75,13 +76,14 @@ export function createLessonService(deps: {
     return () => { running.delete(id); };
   };
 
-  const begin = (title: string, shown: string, prompt: string, paper: Paper | null, bookId: string | undefined, folders: Folder[]) => {
+  const begin = (title: string, shown: string, prompt: string, paper: Paper | null, ghRepo: RepoInfo | null, bookId: string | undefined, folders: Folder[]) => {
     const book = bookId === undefined ? repo.lastBook() : repo.getBook(bookId);
     if (!book) throw new NotFoundError('Book');
     const lesson = repo.createLesson(title, book.id);
     repo.setSetting('last_book', book.id);
     for (const f of folders) repo.addFolder(lesson.id, f.path, f.writable);
     if (paper) repo.setLessonPaper(lesson.id, paper.id);
+    if (ghRepo) repo.setLessonRepo(lesson.id, ghRepo);
     const release = lock(lesson.id);
     repo.addMessage(lesson.id, 'user', shown, prompt);
     const changed: string[] = [];
@@ -90,7 +92,7 @@ export function createLessonService(deps: {
       { prompt, resume: null, appendSystemPrompt: systemFor(repo, lesson.id), tools: 'web', ...folderOpts(folders) },
       () => '',
     ), changed);
-    const maxSteps = paper ? PAPER_MAX_STEPS : undefined;
+    const maxSteps = paper || ghRepo ? PAPER_MAX_STEPS : undefined;
     const events = detach(source, (done) => {
       const parsed = parseOutline(done.text, maxSteps);
       if (parsed) {
@@ -122,7 +124,7 @@ export function createLessonService(deps: {
      */
     startLesson(rawTopic: string, bookId?: string, folders: Folder[] = []): { lesson: Lesson; events: AsyncIterable<ClaudeEvent> } {
       const topic = rawTopic.trim();
-      return begin(topic.slice(0, 80), topic, foldersNote(folders) + outlinePrompt(topic), null, bookId, folders);
+      return begin(topic.slice(0, 80), topic, foldersNote(folders) + outlinePrompt(topic), null, null, bookId, folders);
     },
 
     /** Starts a lesson on a stored paper: the first prompt carries the paper. Same book and folder rules as startLesson. */
@@ -131,7 +133,18 @@ export function createLessonService(deps: {
       if (!paper) throw new NotFoundError('Paper');
       const text = paperText(paperId);
       if (!text) throw new NotFoundError('Paper');
-      return begin(paper.title.slice(0, 200), `Read \u201c${paper.title}\u201d`, foldersNote(folders) + paperStartPrompt(paper, text), paper, bookId, folders);
+      return begin(paper.title.slice(0, 200), `Read \u201c${paper.title}\u201d`, foldersNote(folders) + paperStartPrompt(paper, text), paper, null, bookId, folders);
+    },
+
+    /**
+     * Starts a lesson on a cloned repository: the first prompt carries its details, file tree and README
+     * (read by the caller, since reading them is async). Same book and folder rules as startLesson.
+     */
+    startRepoLesson(r: RepoInfo, ctx: { files: string[]; readme: string | null }, bookId?: string, folders: Folder[] = []): { lesson: Lesson; events: AsyncIterable<ClaudeEvent> } {
+      const name = `${r.owner}/${r.name}${r.subpath ? `/${r.subpath}` : ''}`;
+      // The clone is a read-only folder of the lesson, so Claude can read it from the first run.
+      const all = [...folders.filter((f) => f.path !== r.dir), { path: r.dir, writable: false }];
+      return begin(name.slice(0, 200), `Read \u201c${name}\u201d`, foldersNote(all) + repoStartPrompt(r, ctx.files, ctx.readme), null, r, bookId, all);
     },
 
     /**
@@ -158,15 +171,18 @@ export function createLessonService(deps: {
         const folders = repo.usableFolders(lessonId);
         const note = foldersNote(folders);
         const paper = repo.lessonPaper(lessonId);
+        const ghRepo = repo.lessonRepo(lessonId);
         let startPrompt = '';
         if (needOutline && previous.length === 0) { // retrying the start itself
-          if (paper) {
+          // A repo's tree and README are read asynchronously at the start, so a retry resends what the start sent.
+          if (ghRepo && retried?.sentContent?.includes('<repo ')) startPrompt = retried.sentContent.slice(retried.sentContent.indexOf('<repo '));
+          else if (paper) {
             const pt = paperText(paper.id);
             if (!pt) throw new NotFoundError('Paper');
             startPrompt = paperStartPrompt(paper, pt);
           } else startPrompt = outlinePrompt(topic);
         }
-        const again = paper ? paperOutlineAgainPrompt(paper) : outlineAgainPrompt(topic);
+        const again = ghRepo ? repoOutlineAgainPrompt(ghRepo) : paper ? paperOutlineAgainPrompt(paper) : outlineAgainPrompt(topic);
         const sentContent = startPrompt
           ? note + startPrompt
           : (needOutline ? again : lessonContext(lesson)) + note + block + runs.block + text;
@@ -185,7 +201,7 @@ export function createLessonService(deps: {
           // Markers and segments refer to the plan this turn was sent with (setOutline is refused meanwhile).
           let { segments, outline } = segmentReply(clean, markers, lesson.outline, lesson.currentStep);
           let shown = clean;
-          const parsed = lesson.outline.length === 0 ? parseOutline(clean, paper ? PAPER_MAX_STEPS : undefined) : null;
+          const parsed = lesson.outline.length === 0 ? parseOutline(clean, paper || ghRepo ? PAPER_MAX_STEPS : undefined) : null;
           if (parsed) {
             outline = newOutline(parsed.steps);
             shown = parsed.intro;

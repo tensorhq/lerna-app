@@ -14,12 +14,17 @@ function setup() {
   const repo = createRepo(openDb(':memory:'));
   repo.putPaper(paper);
   const started: unknown[][] = [];
-  g.__lerna = { repo, lessons: {
+  const reads: string[] = [];
+  g.__lerna = { repo, repos: {
+    tree: () => ({ files: ['README.md', 'docs/README.md', 'a.ts'] }),
+    readFile: async (_id: string, p: string) => { reads.push(p); return p === 'README.md' ? { notShown: true } : { text: `# ${p}` }; },
+  }, lessons: {
     isBusy: () => false,
     startLesson: (...a: unknown[]) => { started.push(['topic', ...a]); return { lesson: repo.createLesson('x'), events: (async function* () {})() }; },
+    startRepoLesson: (...a: unknown[]) => { started.push(['repo', ...a]); return { lesson: repo.createLesson('r'), events: (async function* () {})() }; },
     startPaperLesson: (...a: unknown[]) => { started.push(['paper', ...a]); return { lesson: repo.createLesson('p'), events: (async function* () {})() }; },
   } };
-  return { repo, started };
+  return { repo, started, reads };
 }
 
 describe('POST /api/lessons', () => {
@@ -28,7 +33,7 @@ describe('POST /api/lessons', () => {
     for (const b of [{}, { topic: 'a', paperId: paper.id }, { topic: ' ' }, { paperId: '' }]) {
       const res = await post(b);
       expect(res.status).toBe(400);
-      expect((await res.json()).error).toBe('topic or paperId required');
+      expect((await res.json()).error).toBe('topic, paperId or repoId required');
     }
   });
   it('unknown paper is 400', async () => {
@@ -60,5 +65,36 @@ describe('POST /api/lessons', () => {
     expect(body.paper.id).toBe(paper.id);
     const l2 = repo.createLesson('q');
     expect((await (await getLesson(new Request('http://x'), { params: Promise.resolve({ id: l2.id }) })).json()).paper).toBeNull();
+  });
+  it('rejects topic with repoId, and an unknown repo', async () => {
+    setup();
+    const both = await post({ topic: 'a', repoId: 'x' });
+    expect(both.status).toBe(400);
+    const res = await post({ repoId: 'nope' });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe('repo not found');
+  });
+  it('starts a repo lesson with the file list and README', async () => {
+    const { repo, started, reads } = setup();
+    const r = { id: 'a__b@0123456789ab', machine: 'local', owner: 'a', name: 'b', ref: null, sha: '0123456789ab', subpath: 'docs', dir: '/d',
+      description: '', language: null, defaultBranch: 'main', sizeKb: 1, url: 'u', clonedAt: 1 };
+    repo.putRepo(r);
+    const res = await post({ repoId: r.id });
+    expect(res.status).toBe(200);
+    await res.text();
+    expect(started[0][0]).toBe('repo');
+    expect(started[0][1]).toMatchObject({ id: r.id });
+    expect(started[0][2]).toEqual({ files: ['README.md', 'docs/README.md', 'a.ts'], readme: '# docs/README.md' });
+    expect(reads).toEqual(['docs/README.md']);
+  });
+  it('GET lesson includes the repo', async () => {
+    const { repo } = setup();
+    const r = { id: 'a__b@0123456789ab', machine: 'local', owner: 'a', name: 'b', ref: null, sha: '0123456789ab', subpath: '', dir: '/d',
+      description: '', language: null, defaultBranch: 'main', sizeKb: 1, url: 'u', clonedAt: 1 };
+    repo.putRepo(r);
+    const l = repo.createLesson('r');
+    repo.setLessonRepo(l.id, r);
+    const body = await (await getLesson(new Request('http://x'), { params: Promise.resolve({ id: l.id }) })).json();
+    expect(body.repo.id).toBe(r.id);
   });
 });
