@@ -4,9 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createLatest } from '@/lib/client/latest';
 import type { NotesSection } from '@/lib/notes/sections';
 
-/** A paper chapter's citation and glance (null for a topic lesson). */
+/** A paper or repo chapter's citation and glance (null for a topic lesson). */
 export type NotesPaper = { citation: string; url: string; glance: string | null; updating: boolean };
-export type NotesData = { sections: NotesSection[]; questions: Record<string, string>; paper?: NotesPaper | null };
+export type NotesData = { sections: NotesSection[]; questions: Record<string, string>; paper?: NotesPaper | null; repo?: NotesPaper | null };
 
 /**
  * How long until the next notes poll, or null for none: 2 s while the lesson is busy or a section is
@@ -55,7 +55,7 @@ export function useNotes(id: string, active: boolean, lessonBusy: boolean, chang
   useEffect(() => { if (active) void refresh(); }, [active, changeKey, refresh]);
 
   // A paper chapter's glance being written polls like an updating section.
-  const delay = pollDelay(lessonBusy || !!data?.paper?.updating, data?.sections ?? null, failed);
+  const delay = pollDelay(lessonBusy || !!(data?.paper?.updating || data?.repo?.updating), data?.sections ?? null, failed);
   useEffect(() => {
     if (!active || delay === null) return;
     const t = setTimeout(() => { void refresh(); }, delay);

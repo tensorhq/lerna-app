@@ -88,11 +88,11 @@ describe('helpers', () => {
 });
 
 describe('chapterTex with a paper', () => {
-  const paper = { citation: 'Vaswani (2017). Attention & more. arXiv:1706.03762v7.', url: 'https://arxiv.org/abs/1706.03762v7', glance: '**Problem:** long sequences.' };
+  const paper = { kind: 'paper' as const, citation: 'Vaswani (2017). Attention & more. arXiv:1706.03762v7.', url: 'https://arxiv.org/abs/1706.03762v7', glance: '**Problem:** long sequences.' };
   const tex = (c: BookChapterInput) => buildBook({ title: 'B' }, [c], { linkBase: 'lerna://' }).files['chapters/1.tex'];
 
   it('puts the glance right after the chapter heading, before the first step', () => {
-    const t = tex({ ...ch('L1', 'First', 'one'), paper });
+    const t = tex({ ...ch('L1', 'First', 'one'), source: paper });
     const at = (x: string) => t.indexOf(x);
     expect(at('\\section*{Paper at a glance}')).toBeGreaterThan(at('\\chapter{First}'));
     expect(t).toContain('\\href{https://arxiv.org/abs/1706.03762v7}{Vaswani (2017). Attention \\& more. arXiv:1706.03762v7.}');
@@ -101,10 +101,31 @@ describe('chapterTex with a paper', () => {
     expect(at('\\section*{Paper at a glance}')).toBeLessThan(at('\\section['));
   });
   it('without a glance still cites the paper; without paper, unchanged', () => {
-    const t = tex({ ...ch('L1', 'First', 'one'), paper: { ...paper, glance: '' } });
+    const t = tex({ ...ch('L1', 'First', 'one'), source: { ...paper, glance: '' } });
     expect(t).toContain('\\section*{Paper at a glance}');
     expect(t).toContain('Attention \\& more');
     expect(tex(ch('L1', 'First', 'one'))).not.toContain('Paper at a glance');
-    expect(tex({ ...ch('L1', 'First', 'one'), paper: undefined })).toBe(tex(ch('L1', 'First', 'one')));
+    expect(tex({ ...ch('L1', 'First', 'one'), source: undefined })).toBe(tex(ch('L1', 'First', 'one')));
+  });
+});
+
+describe('chapterTex with a repo', () => {
+  const source = { kind: 'repo' as const, citation: 'a/b at 0123456789ab', url: 'https://github.com/a/b/tree/0123456789abcdef', glance: '**What it does:** serves & caches.' };
+  const tex = (c: BookChapterInput) => buildBook({ title: 'B' }, [c], { linkBase: 'lerna://' }).files['chapters/1.tex'];
+
+  it('opens the chapter with the citation and a Codebase at a glance section', () => {
+    const t = tex({ ...ch('L1', 'First', 'one'), source });
+    const at = (x: string) => t.indexOf(x);
+    expect(t).toContain('\\section*{Codebase at a glance}');
+    expect(t).not.toContain('Paper at a glance');
+    expect(t).toContain('\\href{https://github.com/a/b/tree/0123456789abcdef}{a/b at 0123456789ab}');
+    expect(t).toContain('\\textbf{What it does:}');
+    expect(at('\\section*{Codebase at a glance}')).toBeGreaterThan(at('\\chapter{First}'));
+    expect(at('\\textbf{What it does:}')).toBeLessThan(at('\\typeout{LERNA-SECTION L1:s1}'));
+  });
+  it('writes code: links as plain text, with no code: href', () => {
+    const t = tex({ ...ch('L1', 'First', 'See [the server](code:src/server.ts#L1-L9).'), source });
+    expect(t).not.toContain('code:');
+    expect(t).toContain('the server');
   });
 });

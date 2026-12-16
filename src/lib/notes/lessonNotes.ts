@@ -28,3 +28,14 @@ export function lessonPaperInfo(repo: Repo, lessonId: string): { citation: strin
   if (!paper) return null;
   return { citation: citation(paper), url: paper.url, glance: repo.getExtras(lessonId)?.glance || null };
 }
+
+/** A repo lesson's citation, link to the pinned commit and "Codebase at a glance" (null until written), or null for any other lesson. */
+export function lessonRepoInfo(repo: Repo, lessonId: string): { citation: string; url: string; glance: string | null } | null {
+  const r = repo.lessonRepo(lessonId);
+  if (!r) return null;
+  return {
+    citation: `${r.owner}/${r.name} at ${r.sha.slice(0, 12)}`,
+    url: `https://github.com/${r.owner}/${r.name}/tree/${r.sha}`,
+    glance: repo.getExtras(lessonId)?.glance || null,
+  };
+}

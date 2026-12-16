@@ -269,6 +269,51 @@ describe('notes service: paper lessons', () => {
   });
 });
 
+describe('notes service: repo lessons', () => {
+  const GH = { id: 'a__b@0123456789ab', machine: 'local', owner: 'a', name: 'b', ref: null, sha: '0123456789abcdef0123456789abcdef01234567', subpath: '', dir: '/d',
+    description: '', language: null, defaultBranch: 'main', sizeKb: 1, url: 'u', clonedAt: 1 };
+  const withGlance = (o: RunOpts, n: number): ClaudeEvent[] => [{ type: 'done', sessionId: 'N',
+    text: isExtras(o) ? `<glance>**What it does:** w</glance>${EXTRAS_OUT}` : `Notes ${n}` }];
+
+  it('writes repo-aware prompts and stores the glance', async () => {
+    const s = setup(withGlance);
+    const { lessonId } = seed(s.repo, ALL_DONE);
+    s.repo.putRepo(GH);
+    s.repo.setLessonRepo(lessonId, GH);
+    s.notes.request(lessonId);
+    await s.notes.settled();
+    expect(s.calls.filter((o) => !isExtras(o)).every((o) => o.prompt.includes('reads a code repository'))).toBe(true);
+    expect(s.calls.filter(isExtras)[0].prompt).toContain('Codebase at a glance');
+    expect(s.repo.getExtras(lessonId)).toMatchObject({ glance: '**What it does:** w', keyIdeas: '- Alpha matters.' });
+  });
+
+  it('a repo lesson whose output lacks <glance> fails and stays stale', async () => {
+    const s = setup();
+    const { lessonId } = seed(s.repo, ALL_DONE);
+    s.repo.putRepo(GH);
+    s.repo.setLessonRepo(lessonId, GH);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    s.notes.request(lessonId);
+    await s.notes.settled();
+    expect(s.repo.getExtras(lessonId)).toBeNull();
+    expect(s.notes.extrasStale(lessonId)).toBe(true);
+  });
+
+  it('lessonRepoInfo gives the citation, the pinned-commit url and the glance; null for other lessons', async () => {
+    const { lessonRepoInfo } = await import('@/lib/notes/lessonNotes');
+    const s = setup(withGlance);
+    const { lessonId } = seed(s.repo, ALL_DONE);
+    expect(lessonRepoInfo(s.repo, lessonId)).toBeNull();
+    s.repo.putRepo(GH);
+    s.repo.setLessonRepo(lessonId, GH);
+    expect(lessonRepoInfo(s.repo, lessonId)).toEqual({ citation: 'a/b at 0123456789ab',
+      url: `https://github.com/a/b/tree/${GH.sha}`, glance: null });
+    s.notes.request(lessonId);
+    await s.notes.settled();
+    expect(lessonRepoInfo(s.repo, lessonId)?.glance).toBe('**What it does:** w');
+  });
+});
+
 describe('GET /api/books/[bid]/chapters', () => {
   const call = (bid: string) => getChapters(new Request('http://127.0.0.1/x'), { params: Promise.resolve({ bid }) });
 

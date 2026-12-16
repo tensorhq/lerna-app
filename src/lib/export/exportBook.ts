@@ -5,8 +5,8 @@ import type { Repo } from '@/lib/db/repo';
 import type { NotesService } from '@/lib/notes/service';
 import type { Book } from '@/lib/types';
 import { lernaHome } from '@/lib/paths';
-import { lessonNotes, lessonPaperInfo } from '@/lib/notes/lessonNotes';
-import { buildBook, bookSlug, sectionKey, END_MATTER, GLANCE, type BookChapterInput } from './book';
+import { lessonNotes, lessonPaperInfo, lessonRepoInfo } from '@/lib/notes/lessonNotes';
+import { buildBook, bookSlug, glanceTitle, sectionKey, END_MATTER, GLANCE, type BookChapterInput } from './book';
 import { compile } from './tectonic';
 
 type Notes = Pick<NotesService, 'staleSteps' | 'updating' | 'extrasStale' | 'extrasUpdating' | 'requestExtras'>;
@@ -44,6 +44,8 @@ export function bookChapters(repo: Repo, notes: Notes, bid: string): BookChapter
     const { sections, questions, numbers, gists } = lessonNotes(repo, notes, lesson);
     const e = repo.getExtras(lesson.id);
     const paper = lessonPaperInfo(repo, lesson.id);
+    const codebase = paper ? null : lessonRepoInfo(repo, lesson.id);
+    const info = paper ?? codebase;
     return {
       lessonId: lesson.id,
       title: lesson.title,
@@ -52,7 +54,7 @@ export function bookChapters(repo: Repo, notes: Notes, bid: string): BookChapter
       numbers,
       gists,
       extras: e ? { keyIdeas: e.keyIdeas, review: e.review } : null,
-      ...(paper && { paper: { citation: paper.citation, url: paper.url, glance: paper.glance ?? '' } }),
+      ...(info && { source: { kind: paper ? 'paper' as const : 'repo' as const, citation: info.citation, url: info.url, glance: info.glance ?? '' } }),
       createdAt: lesson.createdAt,
       updatedAt: lesson.updatedAt,
     };
@@ -74,7 +76,7 @@ function locate(chapters: BookChapterInput[], marker: string | null): { key: str
   if (!marker) return null;
   let best: { key: string; where: Where } | null = null;
   chapters.forEach((c, i) => {
-    const steps = [...(c.paper ? [{ key: sectionKey(c.lessonId, GLANCE), title: 'Paper at a glance' }] : []),
+    const steps = [...(c.source ? [{ key: sectionKey(c.lessonId, GLANCE), title: glanceTitle(c.source.kind) }] : []),
       ...c.sections.map((s) => ({ key: sectionKey(c.lessonId, s.stepId), title: s.title })),
       { key: sectionKey(c.lessonId, END_MATTER), title: 'Key ideas and review questions' }];
     for (const s of steps) {

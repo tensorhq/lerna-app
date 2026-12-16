@@ -74,6 +74,22 @@ describe('GET /api/lessons/[id]/notes', () => {
     expect(requested).toEqual([l.id]);
   });
 
+  it('returns the repo citation for a repo lesson (paper null), and requests stale end matter', async () => {
+    const repo = createRepo(openDb(':memory:'));
+    const l = repo.createLesson('Repo');
+    const gh = { id: 'a__b@0123456789ab', machine: 'local', owner: 'a', name: 'b', ref: null, sha: '0123456789abcdef', subpath: '', dir: '/d',
+      description: '', language: null, defaultBranch: 'main', sizeKb: 1, url: 'u', clonedAt: 1 };
+    repo.putRepo(gh);
+    repo.setLessonRepo(l.id, gh);
+    const requested: string[] = [];
+    g.__lerna = { repo, notes: { staleSteps: () => [], updating: () => [], extrasStale: () => true, extrasUpdating: () => false,
+      requestExtras: (id: string) => { requested.push(id); } } };
+    const body = await getNotes(new Request('http://127.0.0.1/x'), { params: Promise.resolve({ id: l.id }) }).then((r) => r.json());
+    expect(body.paper).toBeNull();
+    expect(body.repo).toEqual({ citation: 'a/b at 0123456789ab', url: 'https://github.com/a/b/tree/0123456789abcdef', glance: null, updating: true });
+    expect(requested).toEqual([l.id]);
+  });
+
   it('404s for an unknown lesson', async () => {
     g.__lerna = { repo: createRepo(openDb(':memory:')), notes: { staleSteps: () => [], updating: () => [] } };
     const res = await getNotes(new Request('http://127.0.0.1/x'), { params: Promise.resolve({ id: 'nope' }) });

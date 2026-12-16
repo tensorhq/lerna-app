@@ -216,6 +216,7 @@ export default function BookPage() {
                 </span>
               </header>
               {c.paper && <PaperGlance citation={c.paper.citation} url={c.paper.url} glance={c.paper.glance} updating={c.extrasUpdating} />}
+              {c.repo && <PaperGlance title="Codebase at a glance" citation={c.repo.citation} url={c.repo.url} glance={c.repo.glance} updating={c.extrasUpdating} />}
               </>
             )}
             footer={<EndMatter c={c} />}

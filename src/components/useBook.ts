@@ -13,6 +13,7 @@ export type Chapter = {
   numbers: Record<string, number>;
   extras: { keyIdeas: string; review: string; updatedAt: number } | null;
   paper?: { citation: string; url: string; glance: string | null } | null;
+  repo?: { citation: string; url: string; glance: string | null } | null;
   extrasStale: boolean;
   extrasUpdating: boolean;
 };

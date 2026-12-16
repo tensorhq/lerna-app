@@ -1,5 +1,5 @@
 import { getServer } from '@/lib/server';
-import { lessonNotes, lessonPaperInfo } from '@/lib/notes/lessonNotes';
+import { lessonNotes, lessonPaperInfo, lessonRepoInfo } from '@/lib/notes/lessonNotes';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -27,6 +27,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ bid: string }>
       extras: e ? { keyIdeas: e.keyIdeas, review: e.review, updatedAt: e.updatedAt } : null,
       extrasStale,
       paper: lessonPaperInfo(repo, lesson.id),
+      repo: lessonRepoInfo(repo, lesson.id),
       extrasUpdating: notes.extrasUpdating(lesson.id),
     };
   });

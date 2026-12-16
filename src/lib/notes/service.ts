@@ -216,7 +216,7 @@ export function createNotesService(deps: {
     if (note?.basedOn === hash) return;
     const generation = note?.generation ?? 0;
     const final = m.done;
-    const out = await runFresh(runner, stepNotesPrompt(m, note?.body ?? null, { paper: !!repo.lessonPaper(lessonId) }), final ? 'sonnet' : 'haiku', runTimeoutMs);
+    const out = await runFresh(runner, stepNotesPrompt(m, note?.body ?? null, { paper: !!repo.lessonPaper(lessonId), repo: !!repo.lessonRepo(lessonId) }), final ? 'sonnet' : 'haiku', runTimeoutMs);
     const parsed = parseStepNotes(out);
     if (!parsed) throw new Error('empty notes output');
     const { body, margins } = ensureSides(parsed.body, parsed.margins, m.sides);
@@ -237,10 +237,11 @@ export function createNotesService(deps: {
     const sides = r.sides.filter((sq) => sq.status === 'done' && !!sq.gist).map((sq) => sideMaterial(sq, r.turns[sq.id] ?? []));
     const notes = st.ordered.map(({ title, note }) => ({ title, body: note.body, margins: note.margins }));
     const paper = !!repo.lessonPaper(lessonId);
+    const codebase = !!repo.lessonRepo(lessonId);
     try {
-      const out = await runFresh(runner, extrasPrompt(st.lesson.title, notes, sides, { paper }), 'sonnet', runTimeoutMs);
-      const parsed = parseExtras(out, { glance: paper });
-      if (!parsed) throw new Error(`no <key_ideas>/<review>${paper ? '/<glance>' : ''} in end matter output`);
+      const out = await runFresh(runner, extrasPrompt(st.lesson.title, notes, sides, { paper, repo: codebase }), 'sonnet', runTimeoutMs);
+      const parsed = parseExtras(out, { glance: paper || codebase });
+      if (!parsed) throw new Error(`no <key_ideas>/<review>${paper || codebase ? '/<glance>' : ''} in end matter output`);
       // A newer write got there first: putExtras refuses and this run is dropped.
       repo.putExtras({ lessonId, ...parsed, basedOn: st.hash }, current?.generation ?? 0);
       extrasFailed.delete(lessonId);

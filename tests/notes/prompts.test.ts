@@ -82,6 +82,29 @@ describe('paper prompts', () => {
   });
 });
 
+describe('repo prompts', () => {
+  const m: StepMaterial = { stepId: 's', title: 'T', index: 0, done: false, teacher: ['t'], student: [], sides: [] };
+  it('stepNotesPrompt with repo steers by stage and asks for plain-text code references', () => {
+    const p = stepNotesPrompt(m, null, { repo: true });
+    expect(p).toContain('reads a code repository');
+    expect(p).toMatch(/Overview:.*what it does.*layout/);
+    expect(p).toMatch(/Follow a flow:.*steps of the flow/);
+    expect(p).toMatch(/Dig in:.*where to change/);
+    expect(p).toContain('plain text (no links)');
+    expect(p.replace(/- This lesson reads a code repository[\s\S]*?plain text \(no links\)\.\n/, '')).toBe(stepNotesPrompt(m, null));
+  });
+  it('extrasPrompt with repo asks for the five-paragraph glance', () => {
+    const p = extrasPrompt('T', [{ title: 'A', body: 'b', margins: {} }], [], { repo: true });
+    const labels = ['**What it does:**', "**How it's laid out:**", '**The flow we followed:**', '**Where to change things:**', '**Open questions:**'];
+    for (const l of labels) expect(p).toContain(l);
+    const at = labels.map((l) => p.indexOf(l));
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+    expect(p).toContain('Codebase at a glance');
+    expect(p).toContain('<glance>');
+    expect(p).not.toContain('research paper');
+  });
+});
+
 describe('assignPrompt / parseAssign', () => {
   const outline = [{ id: 'a', title: 'Alpha', done: true }, { id: 'b', title: 'Beta', done: false }];
   const msg = (id: string, content: string) =>

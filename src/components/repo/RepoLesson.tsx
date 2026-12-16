@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ErrorBanner } from '@/components/ErrorBanner';
+import { PaperGlance } from '@/components/paper/PaperGlance';
 import { HighlightBoxes, LernaColumn, NotesPane, PinMarkers, surfacePointer } from '@/components/LernaColumn';
 import { OutlineBar } from '@/components/OutlineBar';
 import { BookMenu } from '@/components/BookPicker';
@@ -161,7 +162,7 @@ export function RepoLesson({ id, L }: { id: string; L: LessonState }) {
         book={<BookMenu lessonId={id} book={data.book} onMove={L.moveToBook} folders={data.folders ?? []} foldersBusy={lessonBusy} onFoldersChange={L.saveFolders} />} />
       <ErrorBanner error={L.error} onDismiss={L.dismissError} />
 
-      {notesMode && <NotesPane N={N} numbers={numbers} />}
+      {notesMode && <NotesPane N={N} numbers={numbers} header={N.notes?.repo ? <PaperGlance title="Codebase at a glance" {...N.notes.repo} /> : undefined} />}
 
       {/* Kept laid out (invisible) in Notes mode: the code keeps its place, the composer its draft. */}
       <div className={`paper-lesson repo-lesson${notesMode ? ' is-away' : ''}`} inert={notesMode}>

@@ -1,12 +1,12 @@
 import { Markdown } from '@/components/Markdown';
 
-/** A paper chapter's citation and "Paper at a glance", first in the chapter's notes. */
-export function PaperGlance({ citation, url, glance, updating }: {
-  citation: string; url: string; glance: string | null; updating: boolean;
+/** A paper (or, with `title`, repo) chapter's citation and "Paper at a glance", first in the chapter's notes. */
+export function PaperGlance({ citation, url, glance, updating, title = 'Paper at a glance' }: {
+  citation: string; url: string; glance: string | null; updating: boolean; title?: string;
 }) {
   return (
-    <section className="paper-glance" aria-label="Paper at a glance">
-      <h3>Paper at a glance</h3>
+    <section className="paper-glance" aria-label={title}>
+      <h3>{title}</h3>
       <p className="paper-glance-cite"><a href={url} target="_blank" rel="noreferrer">{citation}</a></p>
       {updating && glance !== null && <p className="notes-status">updating<span className="dots" aria-hidden /></p>}
       {glance !== null

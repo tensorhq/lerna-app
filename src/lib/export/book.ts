@@ -13,8 +13,8 @@ export type BookChapterInput = {
   numbers: Record<string, number>;
   /** Side id → gist, the margin answer when the note has none. */
   gists?: Record<string, string | null>;
-  /** Set for a lesson that reads a paper: its citation and "Paper at a glance" open the chapter. */
-  paper?: { citation: string; url: string; glance: string };
+  /** Set for a lesson that reads a paper or a repo: its citation and "Paper/Codebase at a glance" open the chapter. */
+  source?: { kind: 'paper' | 'repo'; citation: string; url: string; glance: string };
   createdAt?: number;
   updatedAt?: number;
 };
@@ -29,7 +29,7 @@ export type BuildOpts = {
 /** The section key of a chapter's end matter (key ideas and review questions). */
 export const END_MATTER = '@end';
 
-/** The section key of a paper chapter's "Paper at a glance". */
+/** The section key of a paper or repo chapter's glance. */
 export const GLANCE = '@glance';
 
 /**
@@ -99,17 +99,20 @@ ${inputs}
 `;
 }
 
+/** The title of a chapter's glance block. */
+export const glanceTitle = (kind: 'paper' | 'repo') => (kind === 'repo' ? 'Codebase at a glance' : 'Paper at a glance');
+
 function chapterTex(c: BookChapterInput, opts: BuildOpts): string {
   const out = [`\\chapter{${escapeLatex(c.title)}}`, ''];
-  if (c.paper) {
+  if (c.source) {
     const key = sectionKey(c.lessonId, GLANCE);
     out.push(
       `\\typeout{LERNA-SECTION ${key}}`,
-      '\\section*{Paper at a glance}',
-      `\\href{${escapeUrl(c.paper.url)}}{${escapeLatex(c.paper.citation)}}`,
+      `\\section*{${glanceTitle(c.source.kind)}}`,
+      `\\href{${escapeUrl(c.source.url)}}{${escapeLatex(c.source.citation)}}`,
       '',
     );
-    if (c.paper.glance.trim()) out.push(mdToLatex(c.paper.glance, { margins: {}, mathAsText: opts.asText?.has(key) }), '');
+    if (c.source.glance.trim()) out.push(mdToLatex(c.source.glance, { margins: {}, mathAsText: opts.asText?.has(key) }), '');
   }
   const written = c.sections.filter((s) => s.body !== null && s.body.trim() !== '');
   if (!written.length) out.push('\\emph{No notes yet.}', '');

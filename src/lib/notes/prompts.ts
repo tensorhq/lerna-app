@@ -10,7 +10,14 @@ const PAPER_STEP_RULES = `- This lesson reads a research paper. Write notes on t
 - Write section, figure and page references as plain text (no links).
 `;
 
-export function stepNotesPrompt(m: StepMaterial, currentBody: string | null, opts?: { paper?: boolean }): string {
+const REPO_STEP_RULES = `- This lesson reads a code repository. Write notes on the code itself, steered by the stage this section belongs to:
+  - Overview: what it does and how it is laid out.
+  - Follow a flow: the steps of the flow that was followed, in order, naming the files and functions involved.
+  - Dig in: where to change things, and what to watch for when changing them.
+- Write file, function and line references as plain text (no links).
+`;
+
+export function stepNotesPrompt(m: StepMaterial, currentBody: string | null, opts?: { paper?: boolean; repo?: boolean }): string {
   const list = (xs: string[]) => (xs.length ? xs.map((x) => `---\n${x}`).join('\n') : '(none)');
   const sides = m.sides.length
     ? m.sides.map((s) => `[side id: ${s.id}]
@@ -27,7 +34,7 @@ Rules:
 - Keep the examples, code and math.
 - Drop the conversational filler.
 - Write for someone reviewing this subject weeks later.
-${opts?.paper ? PAPER_STEP_RULES : ''}- For each side question, place the token {{side:ID}} at the end of the paragraph that question is about, using its exact id. Use each token exactly once.
+${opts?.paper ? PAPER_STEP_RULES : opts?.repo ? REPO_STEP_RULES : ''}- For each side question, place the token {{side:ID}} at the end of the paragraph that question is about, using its exact id. Use each token exactly once.
 - After the body, give each side question a short answer on its own line as <margin id="ID">answer</margin>, at most 3 short lines.
 - Do not start with a heading or restate the step title: the app shows the title. Use ### for any sub-headings.
 - Return only the Markdown body followed by the margin lines, nothing else.
@@ -144,6 +151,26 @@ const PAPER_EXTRAS_TAIL = `- This chapter reads a research paper. Also write "Pa
 </review>
 `;
 
+const REPO_EXTRAS_TAIL = `- This chapter reads a code repository. Also write "Codebase at a glance": a short Markdown block of exactly these five labelled paragraphs, in this order:
+**What it does:** ...
+**How it's laid out:** ... (a short map of the main folders)
+**The flow we followed:** ... (a few steps)
+**Where to change things:** ...
+**Open questions:** ...
+- Write it from the chapter notes and side questions, as the reader came to understand the codebase, not copied from the README.
+- Write file, function and line references as plain text (no links).
+- Return exactly this and nothing else:
+<glance>
+(the five paragraphs)
+</glance>
+<key_ideas>
+(the bullet list)
+</key_ideas>
+<review>
+(the numbered list)
+</review>
+`;
+
 /** One chapter section as the end-matter writer sees it. */
 export type ExtrasNote = { title: string; body: string; margins: Record<string, string> };
 
@@ -152,7 +179,7 @@ export type ExtrasNote = { title: string; body: string; margins: Record<string, 
  * questions only. The review questions lean toward the side questions: that is where the student
  * was unsure.
  */
-export function extrasPrompt(lessonTitle: string, notes: ExtrasNote[], sides: SideMaterial[], opts?: { paper?: boolean }): string {
+export function extrasPrompt(lessonTitle: string, notes: ExtrasNote[], sides: SideMaterial[], opts?: { paper?: boolean; repo?: boolean }): string {
   const sections = notes.length
     ? notes.map((n, i) => {
       const body = n.body.replace(/ ?\{\{side:[^}\s]*\}\}/g, '').trim();
@@ -172,7 +199,7 @@ Rules:
 - Key ideas: 3 to 7 short Markdown bullet points, the ideas a reader must keep from this chapter.
 - Review questions: 4 to 8 questions as a numbered Markdown list, each answerable from the chapter alone. No answers.
 - Weight the review questions toward the student's side questions: those are where the student was unsure. When there are side questions, at least half of the review questions should test what they asked about.
-${opts?.paper ? PAPER_EXTRAS_TAIL : EXTRAS_TAIL}
+${opts?.paper ? PAPER_EXTRAS_TAIL : opts?.repo ? REPO_EXTRAS_TAIL : EXTRAS_TAIL}
 Chapter notes:
 ${sections}
 
