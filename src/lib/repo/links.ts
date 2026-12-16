@@ -1,10 +1,9 @@
 // Pure (no node:* imports): shared by the server and the client.
-import { mapProse } from '@/lib/paper/links';
+import { mapProse, stripSchemeLinks } from '@/lib/paper/links';
 
 export type CodeTarget = { path: string; start: number | null; end: number | null };
 
 const FRAGMENT = /^L(\d+)(?:-L(\d+))?$/;
-const CODE_LINK = /\[([^\]\n]*)\]\(code:[^)\s]*\)/g;
 
 export function isCodeHref(href: string): boolean {
   return href.startsWith('code:');
@@ -32,5 +31,5 @@ export function parseCodeHref(href: string): CodeTarget | null {
 /** Replaces `[text](code:…)` links with their plain text; code (fenced, indented, inline) is left alone. */
 export function stripCodeLinks(markdown: string): string {
   if (!markdown.includes('code:')) return markdown;
-  return mapProse(markdown, (s) => s.replace(CODE_LINK, '$1'));
+  return mapProse(markdown, (s) => stripSchemeLinks(s, 'code'), false);
 }

@@ -10,7 +10,7 @@ function encodePhrase(s: string): string {
 }
 
 /** Applies `fn` to the prose of `markdown`, leaving code (fenced, indented, inline) alone. */
-export function mapProse(markdown: string, fn: (prose: string) => string): string {
+export function mapProse(markdown: string, fn: (prose: string) => string, splitInline = true): string {
   return splitFences(markdown)
     .map(({ code, text }) => {
       if (code) return text;
@@ -32,6 +32,7 @@ export function mapProse(markdown: string, fn: (prose: string) => string): strin
             inCode = false;
             inList = LIST_MARKER.test(line);
           }
+          if (!splitInline) return fn(line);
           return line
             .split(INLINE_CODE)
             .map((part, i) => (i % 2 === 1 ? part : fn(part)))
@@ -48,12 +49,23 @@ export function paperLinkify(markdown: string): string {
 }
 
 const linkifyProse = (s: string) => s.replace(QUOTED, (_m, a, b) => `](paper:q/${encodePhrase(a ?? b)})`);
-const PAPER_LINK = /\[([^\]\n]*)\]\(paper:[^)\s]*\)/g;
 
 /** Replaces `[text](paper:…)` links (quoted or not) with their plain text; code is left alone. */
 export function stripPaperLinks(markdown: string): string {
   if (!markdown.includes('paper:')) return markdown;
-  return mapProse(markdown, (s) => linkifyProse(s).replace(PAPER_LINK, '$1'));
+  return mapProse(markdown, (line) => {
+    const quoted = line.split(INLINE_CODE).map((part, i) => (i % 2 === 1 ? part : linkifyProse(part))).join('');
+    return stripSchemeLinks(quoted, 'paper');
+  }, false);
+}
+
+/**
+ * Replaces `[text](scheme:…)` links with their text, in a line of prose. The text may contain inline code
+ * (kept, backticks and all); a standalone inline code span is skipped, so code: text inside it stays.
+ */
+export function stripSchemeLinks(line: string, scheme: string): string {
+  const re = new RegExp('(`[^`\\n]*`)|\\[((?:[^\\]\\n`]|`[^`\\n]*`)*)\\]\\(' + scheme + ':[^)\\s]*\\)', 'g');
+  return line.replace(re, (m, code, text) => (code !== undefined ? m : text));
 }
 
 export function isPaperHref(href: string): boolean {

@@ -43,4 +43,11 @@ describe('stripCodeLinks', () => {
   it('leaves other links alone', () => {
     expect(stripCodeLinks('[x](https://e.com)')).toBe('[x](https://e.com)');
   });
+  it('strips a link whose text is inline code, keeping the backticks', () => {
+    expect(stripCodeLinks('see [`parse()`](code:a.ts#L1) ok')).toBe('see `parse()` ok');
+  });
+  it('leaves a fence holding a code link untouched', () => {
+    const fence = '```\n[x](code:y)\n```';
+    expect(stripCodeLinks(fence)).toBe(fence);
+  });
 });

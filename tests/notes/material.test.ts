@@ -67,6 +67,15 @@ describe('paper links in material', () => {
     expect(r.teacher).toEqual(['See §3.1 and Figure 2.']);
     expect(r.sides[0].thread).toBe('Teacher: cf Figure 2');
   });
+  it('strips code: links from teacher text and side threads, including code-formatted link text', () => {
+    const text = 'See [`parse()`](code:a.ts#L1) and [server.ts:4](code:src/server.ts#L4).';
+    const msgs = [m('t1', 1, 'teacher', text, [{ stepId: 'a', start: 0, end: text.length }])];
+    const side = { ...sq('s1', 'done', 'g', 'See'), anchor: { messageId: 't1', exact: 'See', prefix: '', suffix: '' } };
+    const t = { s1: [{ id: 'x', sideQuestionId: 's1', seq: 0, role: 'assistant' as const, content: 'cf [`f`](code:b.ts)', changedFiles: null }] };
+    const r = buildStepMaterial(lesson, msgs, [side], t, 'a');
+    expect(r.teacher).toEqual(['See `parse()` and server.ts:4.']);
+    expect(r.sides[0].thread).toBe('Teacher: cf `f`');
+  });
   it('leaves topic material unchanged', () => {
     const r = buildStepMaterial(lesson, messages, [sq('s1', 'done', 'g')], turns, 'b');
     expect(r.teacher).toEqual(['BBBB', 'CCCC']);

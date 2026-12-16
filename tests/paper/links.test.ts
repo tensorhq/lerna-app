@@ -50,3 +50,14 @@ describe('stripPaperLinks', () => {
     expect(stripPaperLinks(md)).toBe(md);
   });
 });
+
+describe('stripPaperLinks with inline-code link text', () => {
+  it('strips a link whose text is inline code, keeping the backticks', () => {
+    expect(stripPaperLinks('see [`softmax`](paper:"we replace the") ok')).toBe('see `softmax` ok');
+    expect(stripPaperLinks('see [`softmax`](paper:p2) ok')).toBe('see `softmax` ok');
+  });
+  it('leaves a standalone inline code span and a fence alone', () => {
+    const s = 'use `[a](paper:p2)` ok\n```\n[x](paper:y)\n```';
+    expect(stripPaperLinks(s)).toBe(s);
+  });
+});
