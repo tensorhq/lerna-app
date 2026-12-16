@@ -765,6 +765,7 @@ a.paper-ref:hover, a.code-ref:hover { text-decoration-style: solid; }
 @keyframes code-flash { 0%, 40% { opacity: 1; } 100% { opacity: 0; } }
 .code-note { margin: 0; padding: 24px; color: var(--muted); font: 14px var(--sans); }
 .code-note.is-error { color: var(--accent); }
+.code-note p { margin: 0 0 10px; }
 .repo-unavailable { flex: 1; display: flex; align-items: center; justify-content: center; padding: 32px; background: var(--paper-3); }
 .repo-unavailable p { max-width: 28em; margin: 0; text-align: center; font: 15px/1.5 var(--sans); color: var(--ink-2); }
 @media (max-width: 899.98px) { .repo-files { width: 180px; } }

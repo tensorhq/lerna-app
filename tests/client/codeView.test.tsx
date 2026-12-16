@@ -122,6 +122,16 @@ describe('code anchors', () => {
     expect(a.suffix).toBe('\n}\n');
   });
 
+  it('a selection longer than the quote limit keeps its full line range', () => {
+    const text = Array.from({ length: 60 }, (_, i) => `line ${i + 1} `.padEnd(50, 'x')).join('\n') + '\n';
+    mount(<View path="long.txt" file={{ text }} />);
+    const el = host.querySelector<HTMLElement>('[data-code-text]')!;
+    const plain = plainText(el);
+    const a = anchorHost(el.querySelector('.code-line')!.firstChild)!.anchor(plain, 2, plain.length - 3) as CodeAnchor;
+    expect(a.exact.length).toBe(2000);
+    expect([a.startLine, a.endLine]).toEqual([1, 60]);
+  });
+
   it('a code anchor is re-found after lines shift', () => {
     mount(<View path="src/add.ts" file={{ text: TS }} />);
     const el = host.querySelector<HTMLElement>('[data-code-text]')!;

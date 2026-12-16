@@ -48,8 +48,9 @@ const lineAt = (plain: string, offset: number) => {
 export function codeAnchor(repoId: string, path: string, plain: string, start: number, end: number): CodeAnchor {
   const span = snapToLines(plain, start, end);
   const q = textQuote(plain, span.start, span.end);
+  // Lines from the whole span: `exact` may be cut to the server's limit, the range is still what was selected.
   const startLine = lineAt(plain, span.start);
-  return { kind: 'code', repoId, path, startLine, endLine: startLine + (q.exact.match(/\n/g)?.length ?? 0), ...q };
+  return { kind: 'code', repoId, path, startLine, endLine: lineAt(plain, span.end), ...q };
 }
 
 /** The anchor host containing `node`, if any. A streaming message (no id yet) is not a host. */

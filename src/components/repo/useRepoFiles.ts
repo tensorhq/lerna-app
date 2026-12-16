@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { RepoFile } from '@/components/repo/CodeView';
 
 /**
- * The repo's file list and the files read so far (each fetched once per session; a failed read is not
+ * The repo's file list (or why it couldn't be read, with a retry) and the files read so far (each fetched once per session; a failed read is not
  * kept, so opening it again retries). Nothing is fetched while `enabled` is false (a repo cloned on the
  * other machine).
  */
@@ -16,15 +16,24 @@ export function useRepoFiles(repoId: string, enabled: boolean) {
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
+  /** Why the file list couldn't be read (null: fine or still loading); `attempt` re-runs the fetch. */
+  const [treeError, setTreeError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!enabled) return;
     let dead = false;
+    setTreeError(null);
     fetch(`${base}/tree`, { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((b: { files?: unknown } | null) => { if (!dead && Array.isArray(b?.files)) setFiles(b.files as string[]); })
-      .catch(() => {});
+      .then(async (r) => {
+        const b = await r.json().catch(() => null) as { files?: unknown; error?: unknown } | null;
+        if (dead) return;
+        if (r.ok && Array.isArray(b?.files)) setFiles(b.files as string[]);
+        else setTreeError(typeof b?.error === 'string' ? b.error : '');
+      })
+      .catch(() => { if (!dead) setTreeError(''); });
     return () => { dead = true; };
-  }, [base, enabled]);
+  }, [base, enabled, attempt]);
+  const retryTree = useCallback(() => setAttempt((n) => n + 1), []);
 
   const contentsRef = useRef(contents); contentsRef.current = contents;
   /** Reads a file (or returns the copy already read). */
@@ -50,5 +59,5 @@ export function useRepoFiles(repoId: string, enabled: boolean) {
     return p;
   }, [base]);
 
-  return { files, contents, load };
+  return { files, treeError, retryTree, contents, load };
 }

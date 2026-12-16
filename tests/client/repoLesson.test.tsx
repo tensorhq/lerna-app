@@ -118,6 +118,23 @@ describe('RepoLesson', () => {
     expect(treeButton('server.ts').getAttribute('aria-current')).toBe('true');
   });
 
+  it('a file list that fails to load says so, and Try again lists the files', async () => {
+    const ok = fetchMock.getMockImplementation() as (input: string, init?: RequestInit) => Promise<Response>;
+    let failures = 1;
+    fetchMock.mockImplementation(async (input: string, init?: RequestInit) => {
+      if (String(input).endsWith('/tree') && failures-- > 0) return new Response('{"error":"The clone is busy."}', { status: 500 });
+      return ok(input, init);
+    });
+    await mount(<RepoLesson id="L1" L={state()} />);
+    const alert = host.querySelector('.repo-files [role="alert"]')!;
+    expect(alert.textContent).toContain('Couldn’t list the files in this repo. The clone is busy.');
+    await act(async () => { alert.querySelector('button')!.click(); });
+    await settle();
+    expect(host.querySelector('.repo-files [role="alert"]')).toBeNull();
+    expect(treeButton('server.ts')).toBeDefined();
+    expect(host.querySelector('[data-message-id="m1"] a.code-ref')).not.toBeNull();
+  });
+
   it('a file that is not shown says so', async () => {
     await mount(<RepoLesson id="L1" L={state()} />);
     await act(async () => { treeButton('assets').click(); });

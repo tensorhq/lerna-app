@@ -67,7 +67,7 @@ export function RepoLesson({ id, L }: { id: string; L: LessonState }) {
   }, [focusId]);
   useEffect(() => { document.title = `${data.lesson.title} · Lerna`; }, [data.lesson.title]);
 
-  const { files, contents, load } = useRepoFiles(repo.id, repo.available);
+  const { files, treeError, retryTree, contents, load } = useRepoFiles(repo.id, repo.available);
   const fileSet = useMemo(() => (files ? new Set(files) : null), [files]);
   const lengths = useMemo(() => {
     const out: Record<string, number> = {};
@@ -178,7 +178,14 @@ export function RepoLesson({ id, L }: { id: string; L: LessonState }) {
                         <div className="repo-files">
                           {files
                             ? <FileTree files={files} subpath={repo.subpath} current={path} onOpen={(p) => openFile(p)} />
-                            : <p className="code-note">Listing the files…</p>}
+                            : treeError !== null
+                              ? (
+                                <div className="code-note is-error" role="alert">
+                                  <p>Couldn’t list the files in this repo.{treeError ? ` ${treeError}` : ''}</p>
+                                  <button type="button" className="small" onClick={retryTree}>Try again</button>
+                                </div>
+                              )
+                              : <p className="code-note">Listing the files…</p>}
                         </div>
                       )}
                       <div ref={scrollerRef} className="paper-scroller code-scroller">
