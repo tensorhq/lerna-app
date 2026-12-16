@@ -134,7 +134,7 @@ function node(n: RootContent, ctx: Ctx): string {
     case 'inlineCode':
       return `\\texttt{${escapeLatex(n.value)}}`;
     case 'link':
-      if (n.url.startsWith('paper:')) return inline(n.children, ctx);
+      if (n.url.startsWith('paper:') || n.url.startsWith('code:')) return inline(n.children, ctx);
       return `\\href{${escapeUrl(n.url)}}{${inline(n.children, ctx)}}`;
     case 'break':
       return ctx.inCell ? ' ' : '\\\\{}\n';

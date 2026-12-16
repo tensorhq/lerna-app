@@ -2,6 +2,9 @@ import { createHash } from 'node:crypto';
 import type { Lesson, Message, SideQuestion, SideTurn } from '../types';
 import { stepOfSide } from './sides';
 import { stripPaperLinks } from '../paper/links';
+import { stripCodeLinks } from '../repo/links';
+
+const stripLinks = (s: string) => stripCodeLinks(stripPaperLinks(s));
 
 export type SideMaterial = { id: string; anchorText: string; question: string; thread: string; gist: string };
 export type StepMaterial = { stepId: string; title: string; index: number; done: boolean;
@@ -13,7 +16,7 @@ export function sideMaterial(sq: SideQuestion, turns: SideTurn[]): SideMaterial 
     id: sq.id,
     anchorText: sq.anchor.exact,
     question: sq.question,
-    thread: turns.map((t) => `${t.role === 'user' ? 'Student' : 'Teacher'}: ${stripPaperLinks(t.content)}`).join('\n'),
+    thread: turns.map((t) => `${t.role === 'user' ? 'Student' : 'Teacher'}: ${stripLinks(t.content)}`).join('\n'),
     gist: sq.gist ?? '',
   };
 }
@@ -36,7 +39,7 @@ export function buildStepMaterial(
     if (m.role !== 'teacher' || !m.segments) return;
     const mine = m.segments.filter((s) => s.stepId === stepId);
     if (mine.length === 0) return;
-    for (const s of mine) teacher.push(stripPaperLinks(m.content.slice(s.start, s.end)));
+    for (const s of mine) teacher.push(stripLinks(m.content.slice(s.start, s.end)));
     if (firstIdx < 0) firstIdx = i;
     lastIdx = i;
   });

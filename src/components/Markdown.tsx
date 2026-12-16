@@ -13,6 +13,8 @@ import { messageBlocks } from '@/lib/run/blocks';
 import { RunnableCode, type RunTarget } from '@/components/RunnableCode';
 import { PaperLinksContext } from '@/components/paper/PaperLinks';
 import { isPaperHref } from '@/lib/paper/links';
+import { CodeLinksContext } from '@/components/repo/CodeLinks';
+import { isCodeHref, parseCodeHref } from '@/lib/repo/links';
 
 const baseRemarkPlugins: PluggableList = [remarkGfm, remarkMath];
 const rehypePlugins = [[rehypeKatex, { throwOnError: false, strict: 'ignore' }], [rehypeHighlight, { detect: false, ignoreMissing: true }]] as any;
@@ -26,17 +28,27 @@ function runIndex(pre: HastNode | undefined): number | null {
   return v == null ? null : Number(v);
 }
 
-/** Keeps `paper:` hrefs (links into the paper); everything else gets react-markdown's default (safe) transform. */
+/** Keeps `paper:` and `code:` hrefs (links into the paper / the repo's code); everything else gets react-markdown's default (safe) transform. */
 function urlTransform(url: string): string {
-  return isPaperHref(url) ? url : defaultUrlTransform(url);
+  return isPaperHref(url) || isCodeHref(url) ? url : defaultUrlTransform(url);
 }
 
 /**
- * A link. `paper:<target>` links resolve through PaperLinksContext: found → a link that opens the
+ * A link. `code:<path>#L<a>-L<b>` links resolve through CodeLinksContext the same way (unsafe, unknown or no context → plain text).
+ * `paper:<target>` links resolve through PaperLinksContext: found → a link that opens the
  * paper there; not found, or no context → plain text. Any other link renders as react-markdown's default.
  */
 function Link({ node, href, children, ...rest }: ComponentProps<'a'> & ExtraProps) {
   const links = useContext(PaperLinksContext);
+  const codeLinks = useContext(CodeLinksContext);
+  if (typeof href === 'string' && isCodeHref(href)) {
+    const target = parseCodeHref(href);
+    const hit = target && codeLinks ? codeLinks.resolve(target) : null;
+    if (!codeLinks || !hit) return <span>{children}</span>;
+    return (
+      <a className="code-ref" href="#" onClick={(e) => { e.preventDefault(); codeLinks.open(hit); }}>{children}</a>
+    );
+  }
   if (typeof href !== 'string' || !isPaperHref(href)) return <a href={href} {...rest}>{children}</a>;
   const hit = links?.resolve(href.slice('paper:'.length)) ?? null;
   if (!links || !hit) return <span>{children}</span>;

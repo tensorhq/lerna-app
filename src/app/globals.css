@@ -726,8 +726,8 @@ pre code { font-size: 14px; background: none; padding: 0; }
 .paper-coach-thread { flex: 1 0 auto; }
 .paper-coach-thread > .student:first-child { margin-top: 0; }
 .paper-coach-inner .teacher[data-message-id] { scroll-margin-top: 20px; }
-a.paper-ref { cursor: pointer; text-decoration-style: dotted; }
-a.paper-ref:hover { text-decoration-style: solid; }
+a.paper-ref, a.code-ref { cursor: pointer; text-decoration-style: dotted; }
+a.paper-ref:hover, a.code-ref:hover { text-decoration-style: solid; }
 
 /* Pins on Lerna's replies: inline under the reply, expandable. */
 .inline-pins { display: flex; flex-direction: column; gap: 8px; margin: -0.2em 0 1.4em; }

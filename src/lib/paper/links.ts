@@ -10,7 +10,7 @@ function encodePhrase(s: string): string {
 }
 
 /** Applies `fn` to the prose of `markdown`, leaving code (fenced, indented, inline) alone. */
-function mapProse(markdown: string, fn: (prose: string) => string): string {
+export function mapProse(markdown: string, fn: (prose: string) => string): string {
   return splitFences(markdown)
     .map(({ code, text }) => {
       if (code) return text;
