@@ -6,7 +6,7 @@ import type { RunOpts } from '@/lib/claude/args';
 import type { ClaudeEvent } from '@/lib/claude/stream';
 import { BusyError, NotFoundError, createLessonService } from '@/lib/lesson/service';
 import { createSideService } from '@/lib/side/service';
-import { PAPER_SYSTEM, SIDE_FOLLOWUP_FRAMING, TEACHER_SYSTEM, sideQuestionPrompt } from '@/lib/teacher/prompts';
+import { REPO_SYSTEM, PAPER_SYSTEM, SIDE_FOLLOWUP_FRAMING, TEACHER_SYSTEM, sideQuestionPrompt } from '@/lib/teacher/prompts';
 
 const doneEv = (text: string, sessionId: string): ClaudeEvent[] => [
   { type: 'session', sessionId }, { type: 'text', delta: text }, { type: 'done', sessionId, text },
@@ -419,5 +419,22 @@ describe('side questions on a paper', () => {
     await collect(events);
     expect(sideQuestion.stepId).toBeNull();
     expect(s.calls[0].prompt).toContain(sideQuestionPrompt(anchor, 'why?'));
+  });
+});
+
+describe('side questions on code', () => {
+  it('files under the current step and prompts with the lines', async () => {
+    const s = setup(std);
+    const gh = { id: 'a__b@0123456789ab', machine: 'local', owner: 'a', name: 'b', ref: null, sha: '0123456789ab', subpath: '', dir: '/d',
+      description: '', language: null, defaultBranch: 'main', sizeKb: 1, url: 'u', clonedAt: 1 };
+    s.repo.putRepo(gh);
+    s.repo.setLessonRepo(s.lessonId, gh);
+    const a = { kind: 'code' as const, repoId: gh.id, path: 'src/x.ts', startLine: 2, endLine: 4, exact: 'let x', prefix: '', suffix: '' };
+    const { sideQuestion, events } = s.svc.ask(s.lessonId, a, 'why?');
+    await collect(events);
+    expect(sideQuestion.stepId).toBe('b');
+    expect(s.calls[0].prompt).toContain('lines 2\u20134 of src/x.ts in the repository: «let x»');
+    expect(s.calls[0].appendSystemPrompt).toBe(REPO_SYSTEM);
+    await s.svc.pendingGists();
   });
 });

@@ -8,7 +8,7 @@ import { SIDE_FOLLOWUP_FRAMING, foldersNote, gistPrompt, sideQuestionPrompt } fr
 import { BusyError, NotFoundError, folderOpts, renderTranscript, systemFor } from '@/lib/lesson/service';
 import { readPaperText } from '@/lib/paper/store';
 import { findQuote, sectionAt } from '@/lib/paper/quote';
-import { isPaperAnchor, type Anchor, type PinState, type SideQuestion, type SideTurn } from '@/lib/types';
+import { isCodeAnchor, isPaperAnchor, type Anchor, type PinState, type SideQuestion, type SideTurn } from '@/lib/types';
 
 function renderSideThread(anchor: Anchor, turns: SideTurn[]): string {
   const body = turns
@@ -90,8 +90,8 @@ export function createSideService(deps: {
     ask(lessonId: string, anchor: Anchor, question: string): { sideQuestion: SideQuestion; events: AsyncIterable<ClaudeEvent> } {
       const lesson = repo.getLesson(lessonId);
       if (!lesson) throw new NotFoundError();
-      // A paper side question belongs to the step the student is on (a side question never moves it).
-      const stepId = isPaperAnchor(anchor) ? (lesson.outline[lesson.currentStep] ?? lesson.outline.at(-1))?.id ?? null : null;
+      // A paper or code side question (on the source beside the lesson) belongs to the step the student is on (a side question never moves it).
+      const stepId = isPaperAnchor(anchor) || isCodeAnchor(anchor) ? (lesson.outline[lesson.currentStep] ?? lesson.outline.at(-1))?.id ?? null : null;
       const sideQuestion = repo.createSideQuestion(lessonId, anchor, question, stepId);
       const sqId = sideQuestion.id;
       repo.addSideTurn(sqId, 'user', question);
