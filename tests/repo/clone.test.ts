@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { cloneRepo } from '@/lib/repo/clone';
-import { sshHost, type RepoHost } from '@/lib/repo/host';
+import { localHost, sshHost, type RepoHost } from '@/lib/repo/host';
 import { RepoError } from '@/lib/repo/meta';
 
 const SHA = 'b'.repeat(40);
@@ -15,7 +19,9 @@ function fakeHost(o: { fail?: string; head?: string; machine?: string; exists?: 
     readFile: async () => null,
     run: async (argv, opts) => {
       calls.push({ argv, env: opts?.env, cwd: opts?.cwd });
-      const verb = argv[0] === 'gh' ? 'clone' : argv[0] === 'git' ? argv[1] : argv[0];
+      let i = 1;
+      while (argv[0] === 'git' && argv[i] === '-c') i += 2;
+      const verb = argv[0] === 'git' ? argv[i] : argv[0];
       if (o.fail === verb) return { code: 1, stdout: '', stderr: o.stderr ?? 'fatal: nope\nmore' };
       if (verb === 'rev-parse') return { code: 0, stdout: `${o.head ?? SHA}\n`, stderr: '' };
       if (verb === 'ls-files') return { code: 0, stdout: 'README\0src/a.ts\0', stderr: '' };
@@ -29,16 +35,19 @@ function fakeHost(o: { fail?: string; head?: string; machine?: string; exists?: 
 describe('cloneRepo', () => {
   it('clones with hooks, LFS and submodules off', async () => {
     const h = fakeHost();
-    await cloneRepo(h, { owner: 'a', repo: 'b', ref: 'main', sha: SHA, useGh: true });
+    await cloneRepo(h, { owner: 'a', repo: 'b', ref: 'main', sha: SHA, useGh: true, ghPath: '/opt/homebrew/bin/gh' });
     const clone = h.calls.find((c) => c.argv.includes('clone'))!;
-    expect(clone.argv.slice(0, 4)).toEqual(['gh', 'repo', 'clone', 'a/b']);
-    expect(clone.argv).toEqual(expect.arrayContaining(['--depth', '1', '--no-recurse-submodules', '--branch=main']));
-    expect(clone.env).toMatchObject({ GIT_LFS_SKIP_SMUDGE: '1', GIT_TERMINAL_PROMPT: '0', GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'core.hooksPath', GIT_CONFIG_VALUE_0: '/dev/null' });
+    expect(clone.argv.slice(0, 5)).toEqual(['git', '-c', 'credential.helper=', '-c', "credential.helper=!'/opt/homebrew/bin/gh' auth git-credential"]);
+    expect(clone.argv).toEqual(expect.arrayContaining(['clone', '--depth', '1', '--no-recurse-submodules', '--branch=main', 'https://github.com/a/b.git']));
+    expect(clone.argv).not.toContain('gh');
+    expect(clone.env).toMatchObject({ GIT_LFS_SKIP_SMUDGE: '1', GIT_TERMINAL_PROMPT: '0', GIT_CONFIG_COUNT: '2', GIT_CONFIG_KEY_0: 'core.hooksPath', GIT_CONFIG_VALUE_0: '/dev/null', GIT_CONFIG_KEY_1: 'core.symlinks', GIT_CONFIG_VALUE_1: 'false' });
   });
   it('uses git clone over https without gh, and returns the folder and files', async () => {
     const h = fakeHost();
     const r = await cloneRepo(h, { owner: 'a', repo: 'b', ref: null, sha: SHA, useGh: false });
-    expect(h.calls.find((c) => c.argv.includes('clone'))!.argv).toEqual(expect.arrayContaining(['git', 'clone', 'https://github.com/a/b.git']));
+    const argv = h.calls.find((c) => c.argv.includes('clone'))!.argv;
+    expect(argv).toEqual(expect.arrayContaining(['git', 'clone', 'https://github.com/a/b.git']));
+    expect(argv).not.toContain('credential.helper=');
     expect(r).toEqual({ dir: `/r/a__b@${'b'.repeat(12)}`, files: ['README', 'src/a.ts'] });
     expect(h.calls.some((c) => c.argv[0] === 'mv')).toBe(true);
   });
@@ -101,5 +110,63 @@ describe('sshHost', () => {
   it('readFile is null when missing', async () => {
     const h = sshHost('box', 'i', async () => ({ code: 1, stdout: '', stderr: '' }));
     expect(await h.readFile('/x', 10)).toBeNull();
+  });
+});
+
+describe('sshHost with hostile values', () => {
+  it('passes quotes, semicolons and spaces through literally', () => {
+    const hostile = "it's; rm -rf ~ $(echo x) `id`";
+    let cmd = '';
+    const h = sshHost('box', 'i', async (_h, c) => { cmd = c; return { code: 0, stdout: '', stderr: '' }; });
+    return h.run(['printf', '%s|%s', hostile, '$HOME'], { env: { V: hostile }, timeoutMs: 5000 }).then(() => {
+      const out = execFileSync('sh', ['-c', cmd], { encoding: 'utf8', env: { ...process.env, SHELL: '/bin/sh' } });
+      expect(out.split('LERNA-OUT-BEGIN\n')[1]).toBe(`${hostile}|$HOME`);
+    });
+  });
+  it('wraps a timeout so the server enforces it', async () => {
+    const runs: { cmd: string; t?: number }[] = [];
+    const h = sshHost('box', 'i', async (_h, cmd, _s, t) => { runs.push({ cmd, t }); return { code: 124, stdout: '', stderr: '' }; });
+    const r = await h.run(['git', 'clone'], { timeoutMs: 300_000 });
+    expect(runs[0].cmd).toContain('timeout -k 5 300');
+    expect(runs[0].t).toBeGreaterThan(300_000);
+    expect(r.stderr).toContain('Timed out');
+  });
+  it('fails instead of returning truncated output', async () => {
+    const h = sshHost('box', 'i', async () => ({ code: 0, stdout: 'a\0', stderr: '', truncated: true }));
+    expect((await h.run(['git', 'ls-files', '-z'])).code).not.toBe(0);
+  });
+  it('readFile returns exact bytes via base64', async () => {
+    const bytes = Buffer.from([0, 255, 1, 2]);
+    const h = sshHost('box', 'i', async (_h, cmd) => ({ code: 0, stdout: cmd.includes('base64') ? bytes.toString('base64') + '\n' : '/r\n', stderr: '' }));
+    expect(await h.readFile('/r/x', 10)).toEqual(bytes);
+  });
+});
+
+describe('localHost', () => {
+  it('refuses a symlink that leaves the repos folder, and reads normal files', async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lerna-sym-'));
+    const prev = process.env.LERNA_HOME;
+    process.env.LERNA_HOME = path.join(tmp, 'home');
+    try {
+      const h = localHost();
+      const clone = path.join(await h.root(), 'a__b@123');
+      fs.mkdirSync(path.join(clone, 'docs'), { recursive: true });
+      fs.writeFileSync(path.join(tmp, 'secret'), 'SECRET');
+      fs.writeFileSync(path.join(clone, 'ok.txt'), 'fine');
+      fs.symlinkSync(path.join(tmp, 'secret'), path.join(clone, 'README.md'));
+      fs.symlinkSync(tmp, path.join(clone, 'linkdir'));
+      expect((await h.readFile(path.join(clone, 'ok.txt'), 100))?.toString()).toBe('fine');
+      expect(await h.readFile(path.join(clone, 'README.md'), 100)).toBeNull();
+      expect(await h.readFile(path.join(clone, 'linkdir', 'secret'), 100)).toBeNull();
+    } finally {
+      if (prev === undefined) delete process.env.LERNA_HOME; else process.env.LERNA_HOME = prev;
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+  it('kills the whole process group on timeout', async () => {
+    const t0 = Date.now();
+    const r = await localHost().run(['sh', '-c', 'sleep 30 & sleep 30'], { timeoutMs: 300 });
+    expect(Date.now() - t0).toBeLessThan(5000);
+    expect(r.stderr).toContain('Timed out');
   });
 });

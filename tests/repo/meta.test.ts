@@ -6,14 +6,13 @@ const fakeFetch = (table: Record<string, { status: number; json: unknown }>) => 
   const hit = table[url.replace('https://api.github.com/', '')] ?? { status: 404, json: null };
   return { status: hit.status, json: async () => hit.json };
 };
-const apiWith = (json: unknown, status = 200): GithubApi => ({ authed: false, get: async () => ({ status, json }) });
+const apiWith = (json: unknown, status = 200): GithubApi => ({ authed: async () => false, ghPath: () => null, get: async () => ({ status, json }) });
 
 describe('githubApi and repoInfo', () => {
   it('falls back when gh is not signed in', async () => {
     const api = githubApi({ ghPath: '/bin/gh', ghAuthed: async () => false, fetch: fakeFetch({ 'repos/a/b': { status: 200, json: info } }) });
-    expect(api.authed).toBe(false);
+    expect(await api.authed()).toBe(false);
     expect((await repoInfo(api, 'a', 'b')).defaultBranch).toBe('main');
-    expect(api.authed).toBe(false);
   });
   it('uses gh api when signed in and maps HTTP 404 from stderr', async () => {
     const calls: string[][] = [];
@@ -25,7 +24,8 @@ describe('githubApi and repoInfo', () => {
       },
     });
     expect((await repoInfo(api, 'a', 'b')).language).toBe('TypeScript');
-    expect(api.authed).toBe(true);
+    expect(await api.authed()).toBe(true);
+    expect(api.ghPath()).toBe('/bin/gh');
     expect(calls[0].slice(0, 1)).toEqual(['api']);
     await expect(repoInfo(api, 'a', 'gone')).rejects.toMatchObject({ code: 'not-found' });
   });
@@ -51,6 +51,14 @@ describe('githubApi and repoInfo', () => {
   });
 });
 
+describe('API paths', () => {
+  it('encodes owner and repo', async () => {
+    let path = '';
+    await repoInfo({ authed: async () => false, ghPath: () => null, get: async (p) => { path = p; return { status: 200, json: info }; } }, 'a b', 'c/d').catch(() => {});
+    expect(path).toBe('repos/a%20b/c%2Fd');
+  });
+});
+
 describe('resolveCommit', () => {
   const SHA = 'a'.repeat(40);
   it('returns the sha, null for 404 and 422', async () => {
@@ -60,7 +68,7 @@ describe('resolveCommit', () => {
   });
   it('encodes the ref', async () => {
     let path = '';
-    await resolveCommit({ authed: false, get: async (p) => { path = p; return { status: 200, json: { sha: SHA } }; } }, 'a', 'b', 'feature/x');
+    await resolveCommit({ authed: async () => false, ghPath: () => null, get: async (p) => { path = p; return { status: 200, json: { sha: SHA } }; } }, 'a', 'b', 'feature/x');
     expect(path).toBe('repos/a/b/commits/feature%2Fx');
   });
 });

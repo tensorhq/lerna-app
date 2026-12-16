@@ -16,8 +16,8 @@ export class RepoError extends Error {
 
 export type RepoInfo = { owner: string; repo: string; description: string; language: string | null; defaultBranch: string; sizeKb: number; private: boolean };
 
-/** `authed` is settled by the first `get` (checking `gh auth status` is async); until then it is false. */
-export type GithubApi = { get(path: string): Promise<{ status: number; json: unknown }>; readonly authed: boolean };
+/** `authed()` resolves whether `gh` is found and signed in on this Mac (checked once). */
+export type GithubApi = { get(path: string): Promise<{ status: number; json: unknown }>; authed(): Promise<boolean>; ghPath(): string | null };
 
 export type GithubApiDeps = {
   /** undefined: look for gh; null: no gh. */
@@ -45,16 +45,14 @@ export function githubApi(deps: GithubApiDeps = {}): GithubApi {
   const ghPath = deps.ghPath !== undefined ? deps.ghPath
     : findBinary({ setting: null, loginShellLookup: () => loginShellLookup('gh'), exists: isExecutable, home }, GH_KNOWN(home));
   const checkAuthed = deps.ghAuthed ?? (async (p: string) => (await runGh(p, ['auth', 'status'])).code === 0);
-  let authed = false;
-  let ready: Promise<void> | null = null;
-  const settle = () => (ready ??= (async () => {
-    if (ghPath) authed = await checkAuthed(ghPath).catch(() => false);
-  })());
+  let ready: Promise<boolean> | null = null;
+  const settle = () => (ready ??= ghPath ? checkAuthed(ghPath).catch(() => false) : Promise.resolve(false));
 
   return {
-    get authed() { return authed; },
+    authed: settle,
+    ghPath: () => ghPath,
     async get(path) {
-      await settle();
+      const authed = await settle();
       const p = path.replace(/^\/+/, '');
       if (ghPath && authed) {
         const r = await runGh(ghPath, ['api', '-H', 'Accept: application/vnd.github+json', p]);
@@ -78,7 +76,7 @@ async function call(api: GithubApi, path: string) {
 }
 
 export async function repoInfo(api: GithubApi, owner: string, repo: string): Promise<RepoInfo> {
-  const r = await call(api, `repos/${owner}/${repo}`);
+  const r = await call(api, `repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`);
   if (r.status === 404) {
     throw new RepoError('not-found', `GitHub has no repo ${owner}/${repo}, or you don't have access. For a private repo, install the GitHub CLI and run \`gh auth login\` on this Mac.`);
   }
@@ -98,7 +96,7 @@ export async function repoInfo(api: GithubApi, owner: string, repo: string): Pro
 
 /** The full commit SHA a ref (branch, tag or SHA) points at, or null if GitHub doesn't know it. */
 export async function resolveCommit(api: GithubApi, owner: string, repo: string, ref: string): Promise<string | null> {
-  const r = await call(api, `repos/${owner}/${repo}/commits/${encodeURIComponent(ref)}`);
+  const r = await call(api, `repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/commits/${encodeURIComponent(ref)}`);
   if (r.status === 404 || r.status === 422) return null;
   const sha = (r.json as { sha?: unknown } | null)?.sha;
   if (r.status !== 200 || typeof sha !== 'string') throw new RepoError('failed', `GitHub answered ${r.status} for ${owner}/${repo}@${ref}.`);

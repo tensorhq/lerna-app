@@ -193,21 +193,24 @@ launch "$bin" "$@"
 # lerna-claude-end v2
 `;
 
-export type RemoteResult = { code: number | null; stdout: string; stderr: string };
+export type RemoteResult = { code: number | null; stdout: string; stderr: string; /** stdout hit `maxBytes` and was cut */ truncated?: boolean };
 /** Runs `command` through the remote login shell on `host`, `stdin` on its stdin. Rejects only if ssh can't start. */
-export type RemoteRun = (host: string, command: string, stdin?: string, timeoutMs?: number) => Promise<RemoteResult>;
+export type RemoteRun = (host: string, command: string, stdin?: string, timeoutMs?: number, maxBytes?: number) => Promise<RemoteResult>;
 
 /** The real RemoteRun: the system ssh, with the shared connection options (BatchMode, ControlMaster...). */
-export const sshRun: RemoteRun = (host, command, stdin, timeoutMs = 20_000) =>
+export const sshRun: RemoteRun = (host, command, stdin, timeoutMs = 20_000, maxBytes = 1 << 20) =>
   new Promise((resolve, reject) => {
     const child = spawn('ssh', [...sshBaseArgs(sshControlDir()), '--', sshDestination(host), command], { env: childEnv(), stdio: ['pipe', 'pipe', 'pipe'] });
     let stdout = '';
     let stderr = '';
-    child.stdout.setEncoding('utf8').on('data', (d: string) => { if (stdout.length < 1 << 20) stdout += d; });
+    let truncated = false;
+    child.stdout.setEncoding('utf8').on('data', (d: string) => {
+      if (stdout.length + d.length > maxBytes) { truncated = true; stdout += d.slice(0, Math.max(0, maxBytes - stdout.length)); } else stdout += d;
+    });
     child.stderr.setEncoding('utf8').on('data', (d: string) => { if (stderr.length < 1 << 20) stderr += d; });
     const timer = setTimeout(() => { stderr += `\nTimed out after ${timeoutMs / 1000} s`; child.kill('SIGTERM'); }, timeoutMs);
     child.on('error', (e) => { clearTimeout(timer); reject(e); });
-    child.on('close', (code) => { clearTimeout(timer); resolve({ code, stdout, stderr }); });
+    child.on('close', (code) => { clearTimeout(timer); resolve({ code, stdout, stderr, ...(truncated ? { truncated } : {}) }); });
     child.stdin.on('error', () => {});
     child.stdin.end(stdin ?? '');
   });
