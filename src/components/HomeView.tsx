@@ -9,11 +9,15 @@ import { ErrorBanner } from '@/components/ErrorBanner';
 import { postSSE, type StreamError } from '@/lib/client/sse';
 import { placeholderOnTab } from '@/lib/client/placeholder';
 import { parseArxivRef } from '@/lib/paper/arxiv';
+import { parseGithubRef } from '@/lib/repo/github';
 import type { Folder, Lesson } from '@/lib/types';
 import { LernaMark } from '@/components/LernaMark';
 
 const TOPIC_HINT = 'Teach me attention in transformers';
 const PAPER_HINT = 'https://arxiv.org/abs/1706.03762';
+const REPO_HINT = 'https://github.com/owner/repo';
+
+type Mode = 'topic' | 'paper' | 'repo';
 
 const when = (t: number) =>
   new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: new Date(t).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
@@ -23,6 +27,7 @@ const NOTICES: Record<string, string> = { 'missing-lesson': 'That lesson no long
 
 export function HomeView() {
   const router = useRouter();
+
   const [notice, setNotice] = useState<string | null>(null);
   useEffect(() => {
     const n = new URLSearchParams(window.location.search).get('notice');
@@ -33,9 +38,10 @@ export function HomeView() {
   const [lessons, setLessons] = useState<Lesson[] | null>(null);
   const [topic, setTopic] = useState('');
   const [starting, setStarting] = useState(false);
-  /** Paper mode: the field holds an arXiv link or ID instead of a topic. */
-  const [paperMode, setPaperMode] = useState(false);
+  /** Paper / repo mode: the field holds an arXiv link or ID / a GitHub repo instead of a topic. */
+  const [mode, setMode] = useState<Mode>('topic');
   const [fetching, setFetching] = useState(false);
+  const [cloning, setCloning] = useState(false);
   const [paperError, setPaperError] = useState<string | null>(null);
   const [error, setError] = useState<StreamError | null>(null);
   /** Optional code folders for the new lesson; the server checks them when the lesson starts. */
@@ -47,6 +53,7 @@ export function HomeView() {
   /** The picked book; until the owner picks one, the last book used. */
   const [picked, setPicked] = useState<string | null>(null);
   const bookId = picked ?? lastBookId ?? '';
+  const hint = mode === 'paper' ? PAPER_HINT : mode === 'repo' ? REPO_HINT : TOPIC_HINT;
 
   useEffect(() => {
     fetch('/api/lessons', { cache: 'no-store' })
@@ -69,7 +76,7 @@ export function HomeView() {
   }, [books, lessons]);
 
   /** Start the lesson, wait only for its id (first `meta` event), then go there; it keeps running server-side. */
-  const startLesson = async (subject: { topic: string } | { paperId: string }) => {
+  const startLesson = async (subject: { topic: string } | { paperId: string } | { repoId: string }) => {
     setStarting(true);
     setError(null);
     setFolderError(null);
@@ -112,14 +119,40 @@ export function HomeView() {
     await startLesson({ paperId });
   };
 
+  /** Clone the repo (the server does it, which can take a while) and store it, then start its lesson. */
+  const startRepo = async (ref: string, bare: boolean) => {
+    setCloning(true);
+    setStarting(true);
+    setError(null);
+    setPaperError(null);
+    let repoId: string | null = null;
+    try {
+      const res = await fetch('/api/repos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(bare ? { ref, bare: true } : { ref }) });
+      const body = await res.json().catch(() => null);
+      if (res.ok && body?.id) repoId = body.id as string;
+      else setPaperError(body?.error || res.statusText || 'Could not read the repo.');
+    } catch (err) {
+      setPaperError(String(err));
+    }
+    setCloning(false);
+    if (!repoId) { setStarting(false); return; }
+    await startLesson({ repoId });
+  };
+
   const start = async (e: React.FormEvent) => {
     e.preventDefault();
     const t = topic.trim();
     if (!t || starting) return;
     // A pasted arXiv link or ID is a paper even in topic mode (a topic is never a bare arXiv id).
-    if (paperMode || parseArxivRef(t)) {
+    if (mode === 'paper' || (mode === 'topic' && parseArxivRef(t))) {
       if (!parseArxivRef(t)) { setPaperError('That doesn’t look like an arXiv link or ID.'); return; }
       await startPaper(t);
+      return;
+    }
+    // A pasted GitHub link is a repo in topic mode; a bare owner/repo only in repo mode.
+    if (mode === 'repo' || parseGithubRef(t)) {
+      if (!parseGithubRef(t, { bare: mode === 'repo' })) { setPaperError('That doesn’t look like a GitHub repo link.'); return; }
+      await startRepo(t, mode === 'repo');
       return;
     }
     await startLesson({ topic: t });
@@ -146,22 +179,22 @@ export function HomeView() {
           maxLength={500}
           onChange={(e) => { setTopic(e.target.value); setPaperError(null); }}
           onKeyDown={(e) => {
-            const filled = placeholderOnTab(e, topic, paperMode ? PAPER_HINT : TOPIC_HINT);
+            const filled = placeholderOnTab(e, topic, hint);
             if (filled !== null) { e.preventDefault(); setTopic(filled); }
           }}
-          placeholder={paperMode ? PAPER_HINT : TOPIC_HINT}
+          placeholder={hint}
           disabled={starting}
-          aria-label={paperMode ? 'arXiv paper' : 'Lesson topic'}
+          aria-label={mode === 'paper' ? 'arXiv paper' : mode === 'repo' ? 'GitHub repo' : 'Lesson topic'}
         />
         <button type="submit" disabled={starting || !topic.trim()}>
-          {fetching ? 'Fetching the paper…' : starting ? 'Starting…' : paperMode ? 'Read paper' : 'Start lesson'}
+          {fetching ? 'Fetching the paper…' : cloning ? 'Cloning the repo…' : starting ? 'Starting…' : mode === 'paper' ? 'Read paper' : mode === 'repo' ? 'Read repo' : 'Start lesson'}
         </button>
       </form>
       {paperError && <p className="folder-error" role="alert">{paperError}</p>}
       <div className="start-meta">
-        <button type="button" className="ghost small" disabled={starting} onClick={() => { setPaperMode((m) => !m); setPaperError(null); }}>
-          {paperMode ? 'Learn a topic instead' : 'Read a paper'}
-        </button>
+        {mode !== 'paper' && <button type="button" className="ghost small" disabled={starting} onClick={() => { setMode('paper'); setPaperError(null); }}>Read a paper</button>}
+        {mode !== 'repo' && <button type="button" className="ghost small" disabled={starting} onClick={() => { setMode('repo'); setPaperError(null); }}>Read a repo</button>}
+        {mode !== 'topic' && <button type="button" className="ghost small" disabled={starting} onClick={() => { setMode('topic'); setPaperError(null); }}>Learn a topic instead</button>}
         {books && books.length > 0 && (
           <BookPicker inline books={books} value={bookId} onChange={(id) => setPicked(id)} onBooksChange={setBooks} disabled={starting} label="Book for this lesson" />
         )}
