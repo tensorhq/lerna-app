@@ -325,6 +325,11 @@ pre code { font-size: 14px; background: none; padding: 0; }
 ::highlight(pp-pin-collapsed) { background-color: var(--hl-soft); text-decoration: underline dotted rgba(181, 68, 27, 0.6); }
 ::highlight(pp-pin-hover) { background-color: var(--hl-hot); }
 ::highlight(pp-draft) { background-color: var(--draft); }
+
+::highlight(cd-pin) { background-color: var(--hl); }
+::highlight(cd-pin-collapsed) { background-color: var(--hl-soft); text-decoration: underline dotted rgba(181, 68, 27, 0.6); }
+::highlight(cd-pin-hover) { background-color: var(--hl-hot); }
+::highlight(cd-draft) { background-color: var(--draft); }
 .hl-box { position: absolute; z-index: 0; background: var(--hl); border-radius: 2px; pointer-events: none; }
 .hl-box.is-collapsed { background: var(--hl-soft); }
 .hl-box.is-hot { background: var(--hl-hot); }
@@ -728,6 +733,41 @@ pre code { font-size: 14px; background: none; padding: 0; }
 .paper-coach-inner .teacher[data-message-id] { scroll-margin-top: 20px; }
 a.paper-ref, a.code-ref { cursor: pointer; text-decoration-style: dotted; }
 a.paper-ref:hover, a.code-ref:hover { text-decoration-style: solid; }
+
+/* ---------- Repo lesson: files | code | pins on the code | Lerna's column (the paper lesson's grid) ---------- */
+.repo-body { display: flex; flex: 1; min-width: 0; min-height: 0; }
+.repo-files { flex: none; width: 240px; overflow: auto; border-right: 1px solid var(--rule); background: var(--paper); }
+.file-tree { padding: 8px 0 32px; font: 13px/1.35 var(--sans); }
+.file-tree ul { list-style: none; margin: 0; padding: 0; }
+.file-tree button {
+  display: block; width: 100%; padding: 3px 10px; border: 0; border-radius: 0; background: transparent; color: var(--ink-2);
+  font: inherit; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+}
+.file-tree button:hover { background: var(--paper-3); color: var(--ink); }
+.file-tree .ft-dir::before { content: '▸'; display: inline-block; width: 1.1em; color: var(--muted); }
+.file-tree [aria-expanded='true'] > .ft-dir::before { content: '▾'; }
+.file-tree .ft-file.is-current { background: var(--paper-3); color: var(--ink); font-weight: 600; }
+.repo-tb-path { min-width: 0; margin-left: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12.5px var(--mono); color: var(--ink); }
+.repo-tb-lines { flex: none; font: 12.5px var(--sans); color: var(--muted); font-variant-numeric: tabular-nums; }
+.repo-toolbar .paper-tb-group { min-width: 0; }
+.code-scroller { background: var(--paper-2); }
+/* The code column shrinks with the view (long lines wrap), so the pin gutter beside it stays in sight. */
+.code-surface { grid-template-columns: minmax(0, 1fr); }
+.code-view { --ln-w: 5ch; position: relative; min-width: 0; padding: 12px 0 48px; }
+.code-lines { position: relative; z-index: 1; font: 13px/20px var(--mono); color: var(--ink); }
+.code-line { position: relative; min-height: 20px; padding: 0 24px 0 calc(var(--ln-w) + 20px); white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
+/* Line numbers are generated content: not text, so find and selections never include them. */
+.code-line::before {
+  content: attr(data-n); position: absolute; left: 0; width: var(--ln-w); text-align: right;
+  color: var(--muted); opacity: 0.7; user-select: none; -webkit-user-select: none; font-variant-numeric: tabular-nums;
+}
+.code-flash { position: absolute; left: 0; right: 0; z-index: 0; background: rgba(120, 100, 190, 0.22); pointer-events: none; animation: code-flash 1.8s ease-out forwards; }
+@keyframes code-flash { 0%, 40% { opacity: 1; } 100% { opacity: 0; } }
+.code-note { margin: 0; padding: 24px; color: var(--muted); font: 14px var(--sans); }
+.code-note.is-error { color: var(--accent); }
+.repo-unavailable { flex: 1; display: flex; align-items: center; justify-content: center; padding: 32px; background: var(--paper-3); }
+.repo-unavailable p { max-width: 28em; margin: 0; text-align: center; font: 15px/1.5 var(--sans); color: var(--ink-2); }
+@media (max-width: 899.98px) { .repo-files { width: 180px; } }
 
 /* Pins on Lerna's replies: inline under the reply, expandable. */
 .inline-pins { display: flex; flex-direction: column; gap: 8px; margin: -0.2em 0 1.4em; }

@@ -54,6 +54,7 @@ export type Note = { lessonId: string; stepId: string; body: string; margins: Re
 /** A chapter's end matter (Markdown), written from its notes. `basedOn` hashes the notes it was written from. */
 export type ChapterExtras = { lessonId: string; keyIdeas: string; review: string; glance: string; basedOn: string;
   generation: number; updatedAt: number };
-/** Where the reader left a lesson: a message plus a 0-1 fraction of its height, and the open mode. */
+/** Where the reader left a lesson: a message plus a 0-1 fraction of its height, and the open mode (a paper lesson: the PDF position; a repo lesson: the open file and its top line). */
 export type LessonView = { messageId: string | null; offset: number; mode: 'lesson' | 'notes';
-  seenMessageId: string | null; paperPage: number | null; paperOffset: number; updatedAt: number };
+  seenMessageId: string | null; paperPage: number | null; paperOffset: number;
+  repoPath: string | null; repoLine: number | null; updatedAt: number };

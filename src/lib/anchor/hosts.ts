@@ -1,10 +1,11 @@
 import { textQuote } from '@/lib/anchor/textQuote';
-import { isMessageAnchor, isPaperAnchor, type Anchor } from '@/lib/types';
+import { isCodeAnchor, isMessageAnchor, isPaperAnchor, type Anchor, type CodeAnchor } from '@/lib/types';
 
 /**
  * Anchor hosts: the elements whose `plainText` anchors are offsets into. A finished teacher message
- * (`[data-teacher-message][data-message-id]`) or a PDF page's text layer
- * (`[data-paper-text][data-paper-id][data-page]`).
+ * (`[data-teacher-message][data-message-id]`), a PDF page's text layer
+ * (`[data-paper-text][data-paper-id][data-page]`) or an open file's lines (`[data-code-text][data-repo-id][data-path]`,
+ * whose plain text is the file's text, one `\n` after each line).
  */
 
 /** The element under `surface` that `a` is anchored in, or null when it isn't rendered. */
@@ -14,11 +15,42 @@ export function hostFor(surface: HTMLElement, a: Anchor): HTMLElement | null {
       `[data-paper-text][data-paper-id="${CSS.escape(a.paperId)}"][data-page="${a.page}"]`,
     );
   }
+  if (isCodeAnchor(a)) {
+    return surface.querySelector<HTMLElement>(
+      `[data-code-text][data-repo-id="${CSS.escape(a.repoId)}"][data-path="${CSS.escape(a.path)}"]`,
+    );
+  }
   if (!isMessageAnchor(a)) return null;
   return surface.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(a.messageId)}"]`);
 }
 
-export type AnchorHost = { el: HTMLElement; anchor(plain: string, start: number, end: number): Anchor };
+export type AnchorHost = {
+  el: HTMLElement;
+  anchor(plain: string, start: number, end: number): Anchor;
+  /** Widens a selected span before it is anchored (code: to whole lines). */
+  snap?(plain: string, start: number, end: number): { start: number; end: number };
+};
+
+/** [start, end) widened to the whole lines it touches (the end excludes the last line's `\n`). */
+export function snapToLines(plain: string, start: number, end: number): { start: number; end: number } {
+  const s = plain.lastIndexOf('\n', start - 1) + 1;
+  const nl = plain.indexOf('\n', Math.max(s, end - 1));
+  return { start: s, end: nl < 0 ? plain.length : nl };
+}
+
+const lineAt = (plain: string, offset: number) => {
+  let n = 1;
+  for (let i = plain.indexOf('\n'); i !== -1 && i < offset; i = plain.indexOf('\n', i + 1)) n++;
+  return n;
+};
+
+/** A code anchor on the whole lines [start, end) of a file's text covers (32 characters of context each side). */
+export function codeAnchor(repoId: string, path: string, plain: string, start: number, end: number): CodeAnchor {
+  const span = snapToLines(plain, start, end);
+  const q = textQuote(plain, span.start, span.end);
+  const startLine = lineAt(plain, span.start);
+  return { kind: 'code', repoId, path, startLine, endLine: startLine + (q.exact.match(/\n/g)?.length ?? 0), ...q };
+}
 
 /** The anchor host containing `node`, if any. A streaming message (no id yet) is not a host. */
 export function anchorHost(node: Node | null): AnchorHost | null {
@@ -28,6 +60,12 @@ export function anchorHost(node: Node | null): AnchorHost | null {
   if (msg) {
     const id = msg.dataset.messageId;
     return id ? { el: msg, anchor: (plain, start, end) => ({ messageId: id, ...textQuote(plain, start, end) }) } : null;
+  }
+  const code = el.closest<HTMLElement>('[data-code-text]');
+  if (code) {
+    const { repoId, path } = code.dataset;
+    if (!repoId || !path) return null;
+    return { el: code, anchor: (plain, start, end) => codeAnchor(repoId, path, plain, start, end), snap: snapToLines };
   }
   const layer = el.closest<HTMLElement>('[data-paper-text]');
   const paperId = layer?.dataset.paperId;

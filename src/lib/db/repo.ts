@@ -350,21 +350,25 @@ export function createRepo(db: Db) {
       })();
     },
     getView(lessonId: string): LessonView | null {
-      const r = db.prepare('SELECT message_id, pos_offset, mode, seen_message_id, paper_page, paper_offset, updated_at FROM lesson_views WHERE lesson_id = ?')
+      const r = db.prepare('SELECT message_id, pos_offset, mode, seen_message_id, paper_page, paper_offset, repo_path, repo_line, updated_at FROM lesson_views WHERE lesson_id = ?')
         .get(lessonId) as { message_id: string | null; pos_offset: number; mode: 'lesson' | 'notes'; seen_message_id: string | null;
-          paper_page: number | null; paper_offset: number; updated_at: number } | undefined;
+          paper_page: number | null; paper_offset: number; repo_path: string | null; repo_line: number | null; updated_at: number } | undefined;
       return r ? { messageId: r.message_id, offset: r.pos_offset, mode: r.mode, seenMessageId: r.seen_message_id,
-        paperPage: r.paper_page, paperOffset: r.paper_offset, updatedAt: r.updated_at } : null;
+        paperPage: r.paper_page, paperOffset: r.paper_offset, repoPath: r.repo_path, repoLine: r.repo_line, updatedAt: r.updated_at } : null;
     },
-    /** `paperPage`/`paperOffset` undefined means keep what is stored (null page clears it). */
-    putView(lessonId: string, v: Omit<LessonView, 'updatedAt' | 'paperPage' | 'paperOffset'> & { paperPage?: number | null; paperOffset?: number }): void {
-      db.prepare(`INSERT INTO lesson_views (lesson_id, message_id, pos_offset, mode, seen_message_id, paper_page, paper_offset, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    /** `paperPage`/`paperOffset`/`repoPath`/`repoLine` undefined means keep what is stored (null clears it). */
+    putView(lessonId: string, v: Omit<LessonView, 'updatedAt' | 'paperPage' | 'paperOffset' | 'repoPath' | 'repoLine'>
+      & { paperPage?: number | null; paperOffset?: number; repoPath?: string | null; repoLine?: number | null }): void {
+      db.prepare(`INSERT INTO lesson_views (lesson_id, message_id, pos_offset, mode, seen_message_id, paper_page, paper_offset, repo_path, repo_line, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(lesson_id) DO UPDATE SET message_id = excluded.message_id, pos_offset = excluded.pos_offset,
           mode = excluded.mode, seen_message_id = excluded.seen_message_id,
           paper_page = CASE WHEN ? THEN excluded.paper_page ELSE paper_page END,
-          paper_offset = CASE WHEN ? THEN excluded.paper_offset ELSE paper_offset END, updated_at = excluded.updated_at`)
-        .run(lessonId, v.messageId, v.offset, v.mode, v.seenMessageId, v.paperPage ?? null, v.paperOffset ?? 0, now(),
-          v.paperPage !== undefined ? 1 : 0, v.paperOffset !== undefined ? 1 : 0);
+          paper_offset = CASE WHEN ? THEN excluded.paper_offset ELSE paper_offset END,
+          repo_path = CASE WHEN ? THEN excluded.repo_path ELSE repo_path END,
+          repo_line = CASE WHEN ? THEN excluded.repo_line ELSE repo_line END, updated_at = excluded.updated_at`)
+        .run(lessonId, v.messageId, v.offset, v.mode, v.seenMessageId, v.paperPage ?? null, v.paperOffset ?? 0, v.repoPath ?? null, v.repoLine ?? null, now(),
+          v.paperPage !== undefined ? 1 : 0, v.paperOffset !== undefined ? 1 : 0, v.repoPath !== undefined ? 1 : 0, v.repoLine !== undefined ? 1 : 0);
     },
     putPaper(p: Paper): void {
       db.prepare(`INSERT INTO papers (id, arxiv_id, version, title, authors, published, abstract, url, has_source, pages, fetched_at)

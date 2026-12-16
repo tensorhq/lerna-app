@@ -84,3 +84,24 @@ describe('PUT view paper position', () => {
     }
   });
 });
+
+describe('PUT view repo position', () => {
+  it('stores repoPath and repoLine; a body without them keeps the stored ones', async () => {
+    const { repo, l } = setup();
+    expect((await putView(req({ ...ok, repoPath: 'src/a.ts', repoLine: 40 }), ctx(l.id))).status).toBe(200);
+    expect(repo.getView(l.id)).toMatchObject({ repoPath: 'src/a.ts', repoLine: 40 });
+    await putView(req({ ...ok, offset: 0.9 }), ctx(l.id));
+    expect(repo.getView(l.id)).toMatchObject({ offset: 0.9, repoPath: 'src/a.ts', repoLine: 40 });
+  });
+  it('an old body reads back null; null clears; bad values are 400', async () => {
+    const { repo, l } = setup();
+    await putView(req(ok), ctx(l.id));
+    expect(repo.getView(l.id)).toMatchObject({ repoPath: null, repoLine: null });
+    await putView(req({ ...ok, repoPath: 'a', repoLine: 2 }), ctx(l.id));
+    await putView(req({ ...ok, repoPath: null, repoLine: null }), ctx(l.id));
+    expect(repo.getView(l.id)).toMatchObject({ repoPath: null, repoLine: null });
+    for (const bad of [{ repoPath: 5 }, { repoPath: '' }, { repoPath: 'a'.repeat(1025) }, { repoLine: 0 }, { repoLine: 1.5 }, { repoLine: 'a' }]) {
+      expect((await putView(req({ ...ok, ...bad }), ctx(l.id))).status).toBe(400);
+    }
+  });
+});

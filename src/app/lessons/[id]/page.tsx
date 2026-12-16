@@ -18,6 +18,7 @@ import { TeacherMessage } from '@/components/TeacherMessage';
 import { hitTest, supportsHighlights, useAnchors } from '@/components/useAnchors';
 import { useLesson, type LessonState } from '@/components/useLesson';
 import { PaperLesson } from '@/components/paper/PaperLesson';
+import { RepoLesson } from '@/components/repo/RepoLesson';
 import { CodeRunsContext, useCodeRuns } from '@/components/useCodeRuns';
 import { useNotes } from '@/components/useNotes';
 import { useReadingPosition } from '@/components/useReadingPosition';
@@ -34,7 +35,8 @@ export default function LessonPage() {
 function LessonView() {
   const { id } = useParams<{ id: string }>();
   const L = useLesson(id);
-  // A paper lesson has its own layout; a topic lesson (and any lesson still loading) the reading surface.
+  // Paper and repo lessons have their own layouts; a topic lesson (and any lesson still loading) the reading surface.
+  if (L.data?.repo) return <RepoLesson id={id} L={L} />;
   return L.data?.paper ? <PaperLesson id={id} L={L} /> : <TopicLesson id={id} L={L} />;
 }
 

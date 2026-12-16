@@ -5,7 +5,7 @@ import { createLatest } from '@/lib/client/latest';
 import { postSSE, type StreamError } from '@/lib/client/sse';
 import { moveLessonToBook, withMovedLesson } from '@/lib/client/move';
 import type { CellView } from '@/lib/run/types';
-import type { Anchor, Book, Folder, Lesson, LessonView, Message, OutlineStep, Paper, PinState, SideQuestion, SideTurn } from '@/lib/types';
+import type { Anchor, Book, Folder, Lesson, LessonView, Message, OutlineStep, Paper, PinState, Repo, SideQuestion, SideTurn } from '@/lib/types';
 
 export type LessonData = {
   lesson: Lesson;
@@ -13,6 +13,8 @@ export type LessonData = {
   book: Book | null;
   /** The paper a paper lesson reads; null for a topic lesson. */
   paper: Paper | null;
+  /** The repo a repo lesson reads (this lesson's subpath and ref); `available` false: cloned on the other machine. */
+  repo?: (Repo & { available: boolean }) | null;
   busy: boolean;
   /** The lesson's code folders. */
   folders: Folder[];

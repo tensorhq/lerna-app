@@ -2,14 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { EnvInfo, LessonPackage } from '@/lib/run/types';
+import { machineName } from '@/lib/client/machine';
 
 const REASON: Record<string, string> = {
   import: 'imported by a block',
   error: 'needed when a block ran',
   prelude: 'for torch/np shortcuts',
 };
-
-const where = (machine: string) => (machine === 'local' ? 'this computer' : machine.replace(/^ssh:/, ''));
 
 function PackageRow({ p }: { p: LessonPackage }) {
   return (
@@ -104,7 +103,7 @@ export function EnvPanel({ lessonId }: { lessonId: string }) {
       ) : (
         <>
           <p className="env-where">
-            <span className="folder-full">{env.dir}</span> on {where(env.machine)}
+            <span className="folder-full">{env.dir}</span> on {machineName(env.machine)}
           </p>
           {env.kind === 'project' && <p className="env-quiet">Your project at {env.cwd} is installed in editable mode</p>}
           {env.kind === 'folder' && <p className="env-quiet">In your folder {env.dir}</p>}

@@ -14,7 +14,7 @@ const msgs = [
   { id: 'm3', role: 'teacher', seq: 3, content: 'c', segments: [{ stepId: 's3' }] },
 ];
 const mkData = (view: LessonView | null): LessonData => ({ lesson: { id: 'L1' }, messages: msgs, view } as unknown as LessonData);
-const view = (over: Partial<LessonView> = {}): LessonView => ({ messageId: 'm2', offset: 0.5, mode: 'lesson', seenMessageId: 'm3', paperPage: null, paperOffset: 0, updatedAt: 1, ...over });
+const view = (over: Partial<LessonView> = {}): LessonView => ({ messageId: 'm2', offset: 0.5, mode: 'lesson', seenMessageId: 'm3', paperPage: null, paperOffset: 0, repoPath: null, repoLine: null, updatedAt: 1, ...over });
 
 let setModeOut: (m: 'lesson' | 'notes') => void = () => {};
 function Harness({ data, lessonId = 'L1' }: { data: LessonData; lessonId?: string }) {

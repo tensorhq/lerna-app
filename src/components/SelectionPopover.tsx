@@ -15,8 +15,9 @@ function inRunUi(node: Node): boolean {
 
 /**
  * Watches text selections. A selection inside a single anchor host under `surfaceRef` (a finished
- * teacher message, or one PDF page's text layer) shows an "Ask" popover; anything else (outside
- * hosts, across hosts, in another surface with its own popover) shows nothing.
+ * teacher message, one PDF page's text layer, or an open file's lines, widened to whole lines) shows an
+ * "Ask" popover; anything else (outside hosts, across hosts, in another surface with its own popover)
+ * shows nothing.
  */
 export function SelectionPopover({ surfaceRef, onDraft, onAsk }: {
   surfaceRef: RefObject<HTMLElement | null>;
@@ -47,8 +48,9 @@ export function SelectionPopover({ surfaceRef, onDraft, onAsk }: {
       const off = offsetsFromRange(msg, r);
       if (!off) return;
       const plain = plainText(msg);
-      const span = trimSpan(plain, off.start, off.end);
-      if (!span) return;
+      const trimmed = trimSpan(plain, off.start, off.end);
+      if (!trimmed) return;
+      const span = host.snap?.(plain, trimmed.start, trimmed.end) ?? trimmed;
       const anchor = host.anchor(plain, span.start, span.end);
       const range = rangeFromOffsets(msg, span.start, span.end);
       const rects = Array.from(range.getClientRects()).filter((x) => x.width > 0);

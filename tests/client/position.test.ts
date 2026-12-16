@@ -4,7 +4,7 @@ import { landOn, capturePosition, scrollTargetFor } from '@/lib/client/position'
 import type { LessonView } from '@/lib/types';
 
 const view = (o: Partial<LessonView> = {}): LessonView => ({
-  messageId: null, offset: 0, mode: 'lesson', seenMessageId: null, paperPage: null, paperOffset: 0, updatedAt: 1, ...o,
+  messageId: null, offset: 0, mode: 'lesson', seenMessageId: null, paperPage: null, paperOffset: 0, repoPath: null, repoLine: null, updatedAt: 1, ...o,
 });
 const msgs = [
   { id: 'u1', role: 'user' as const },
