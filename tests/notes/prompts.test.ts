@@ -87,7 +87,7 @@ describe('repo prompts', () => {
   it('stepNotesPrompt with repo steers by stage and asks for plain-text code references', () => {
     const p = stepNotesPrompt(m, null, { repo: true });
     expect(p).toContain('reads a code repository');
-    expect(p).toMatch(/Overview:.*what it does.*layout/);
+    expect(p).toMatch(/Overview:.*what it does.*laid out/);
     expect(p).toMatch(/Follow a flow:.*steps of the flow/);
     expect(p).toMatch(/Dig in:.*where to change/);
     expect(p).toContain('plain text (no links)');
