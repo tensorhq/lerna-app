@@ -766,6 +766,31 @@ a.paper-ref:hover, a.code-ref:hover { text-decoration-style: solid; }
 .code-note { margin: 0; padding: 24px; color: var(--muted); font: 14px var(--sans); }
 .code-note.is-error { color: var(--accent); }
 .code-note p { margin: 0 0 10px; }
+/* A Markdown file shown formatted (README and friends): the reading type of Lerna's replies, GitHub's structure. */
+.md-file { position: relative; z-index: 1; max-width: 76ch; padding: 20px 40px 0; font: 17px/1.62 var(--serif); color: var(--ink); overflow-wrap: break-word; }
+.md-file > :first-child { margin-top: 0; }
+.md-file p { margin: 0 0 1em; }
+.md-file h1, .md-file h2, .md-file h3, .md-file h4, .md-file h5, .md-file h6 { font-weight: 600; line-height: 1.25; margin: 1.6em 0 0.55em; }
+.md-file h1 { font-size: 1.6em; padding-bottom: 0.25em; border-bottom: 1px solid var(--rule); }
+.md-file h2 { font-size: 1.3em; padding-bottom: 0.2em; border-bottom: 1px solid var(--rule); }
+.md-file h3 { font-size: 1.1em; }
+.md-file h4, .md-file h5, .md-file h6 { font-size: 1em; }
+.md-file ul, .md-file ol { padding-left: 1.5em; margin: 0 0 1em; }
+.md-file li { margin: 0.2em 0; }
+.md-file li::marker { color: var(--muted); }
+.md-file blockquote { margin: 1em 0; padding: 0 0 0 1em; border-left: 3px solid var(--rule); color: var(--ink-2); }
+.md-file hr { border: 0; border-top: 1px solid var(--rule); margin: 2em 0; }
+.md-file table { border-collapse: collapse; margin: 1em 0; font-size: 0.88em; display: block; overflow-x: auto; }
+.md-file th, .md-file td { border: 1px solid var(--rule); padding: 6px 12px; text-align: left; }
+.md-file th { font-family: var(--sans); font-size: 0.9em; font-weight: 600; background: var(--paper-3); }
+.md-file a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 2px; }
+.md-file img { max-width: 100%; height: auto; vertical-align: middle; }
+.md-file [align='center'] { text-align: center; }
+.md-file [align='right'] { text-align: right; }
+.md-file details { margin: 0 0 1em; }
+.md-file summary { cursor: pointer; }
+.md-file .md-alt { font: italic 0.9em var(--sans); color: var(--muted); }
+.md-file pre code { font-size: 13px; }
 .repo-unavailable { flex: 1; display: flex; align-items: center; justify-content: center; padding: 32px; background: var(--paper-3); }
 .repo-unavailable p { max-width: 28em; margin: 0; text-align: center; font: 15px/1.5 var(--sans); color: var(--ink-2); }
 @media (max-width: 899.98px) { .repo-files { width: 180px; } }

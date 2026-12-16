@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { hostFor } from '@/lib/anchor/hosts';
+import { rangeForLines } from '@/lib/anchor/mdBlocks';
 import { plainText, rangeFromOffsets, resolveAnchor } from '@/lib/anchor/textQuote';
-import { isPaperAnchor, type Anchor, type PinState } from '@/lib/types';
+import { isCodeAnchor, isPaperAnchor, type Anchor, type PinState } from '@/lib/types';
 
 export type Box = { left: number; top: number; width: number; height: number };
 /** Geometry of one resolved anchor, in surface coordinates. `found` false: passage not located. */
@@ -55,6 +56,17 @@ export function useAnchors(
     for (const p of pinsRef.current) {
       const el = hostFor(surface, p.anchor);
       if (!el) continue;
+      // A Markdown file shown formatted: the anchor's lines map to the blocks that show them.
+      if (el.hasAttribute('data-md-text') && isCodeAnchor(p.anchor)) {
+        const range = rangeForLines(el, p.anchor.startLine, p.anchor.endLine);
+        if (!range) { next[p.id] = { rects: [], top: el.getBoundingClientRect().top - base.top, found: false }; continue; }
+        nextRanges.set(p.id, range);
+        const rects = Array.from(range.getClientRects())
+          .filter((r) => r.width > 0.5 && r.height > 0.5)
+          .map((r) => ({ left: r.left - base.left, top: r.top - base.top, width: r.width, height: r.height }));
+        next[p.id] = { rects, top: rects.length ? Math.min(...rects.map((r) => r.top)) : range.getBoundingClientRect().top - base.top, found: true };
+        continue;
+      }
       let plain = plains.get(el);
       if (plain === undefined) { plain = plainText(el); plains.set(el, plain); }
       // A page's text layer not rendered yet (or being rebuilt for a zoom): place the pin once it is.

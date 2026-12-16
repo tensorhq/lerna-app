@@ -1,14 +1,19 @@
 'use client';
 
 import { useEffect, useRef, type RefObject } from 'react';
+import { lineAtY } from '@/lib/anchor/mdBlocks';
 
 type Pos = { path: string; line: number };
 type Mode = 'lesson' | 'notes';
 
 const SAVE_DELAY = 1000;
 
-/** The line at the top of the scroller's view (lines wrap, so it is found by their offsets in `lines`). */
-function topLine(scroller: HTMLElement, lines: HTMLElement): number {
+/**
+ * The source line at the top of the scroller's view: in the numbered lines (they wrap, so found by their offsets),
+ * or in a Markdown file shown formatted (the first line of the block there).
+ */
+export function topLine(scroller: HTMLElement, lines: HTMLElement): number {
+  if (lines.hasAttribute('data-md-text')) return lineAtY(lines, scroller.getBoundingClientRect().top) ?? 1;
   const y = scroller.getBoundingClientRect().top - lines.getBoundingClientRect().top;
   const rows = lines.children;
   let lo = 0, hi = rows.length - 1;
@@ -68,7 +73,7 @@ export function useRepoPosition({ lessonId, scrollerRef, path, line, stored, mod
     if (!el) return;
     const onScroll = () => {
       const p = last.current;
-      const lines = el.querySelector<HTMLElement>('[data-code-text]');
+      const lines = el.querySelector<HTMLElement>('[data-code-text], [data-md-text]');
       if (!p || !lines || lines.dataset.path !== p.path) return;
       const n = topLine(el, lines);
       if (n === p.line) return;

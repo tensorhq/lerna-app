@@ -17,7 +17,8 @@ import { CodeView, lineCount } from '@/components/repo/CodeView';
 import { FileTree } from '@/components/repo/FileTree';
 import { RepoToolbar } from '@/components/repo/RepoToolbar';
 import { useRepoFiles } from '@/components/repo/useRepoFiles';
-import { useRepoPosition } from '@/components/repo/useRepoPosition';
+import { topLine, useRepoPosition } from '@/components/repo/useRepoPosition';
+import { isMarkdownPath } from '@/lib/repo/markdown';
 import { machineName } from '@/lib/client/machine';
 import type { CodeTarget } from '@/lib/repo/links';
 import { isCodeAnchor, isMessageAnchor, type Anchor, type SideQuestion } from '@/lib/types';
@@ -56,6 +57,8 @@ export function RepoLesson({ id, L }: { id: string; L: LessonState }) {
   const [codeDraft, setCodeDraft] = useState<Range | null>(null);
   const [drawer, setDrawer] = useState(false);
   const [filesOpen, setFilesOpen] = useState(true);
+  /** Markdown files show formatted unless the reader asks for their source. */
+  const [formatted, setFormatted] = useState(true);
   const [paintFallback, setPaintFallback] = useState(false);
   const [mode, setMode] = useState<'lesson' | 'notes'>(() => data.view?.mode ?? 'lesson');
   const notesMode = mode === 'notes';
@@ -132,7 +135,7 @@ export function RepoLesson({ id, L }: { id: string; L: LessonState }) {
   const collapsedFile = fileQs.filter((q) => q.state === 'collapsed');
   // Anchors live in the open file's lines: in Notes mode there is nothing to paint.
   const anchoredCode = useMemo(() => (notesMode ? [] : fileQs.map((q) => ({ id: q.id, anchor: q.anchor, state: q.state }))), [fileQs, notesMode]);
-  const codeKey = `${mode}:${path}:${file ? Object.keys(file)[0] : ''}:${gutterOpen}:${anchoredCode.map((p) => p.id + p.state).join(',')}`;
+  const codeKey = `${mode}:${formatted}:${path}:${file ? Object.keys(file)[0] : ''}:${gutterOpen}:${anchoredCode.map((p) => p.id + p.state).join(',')}`;
   const codeGeo = useAnchors(codeRef, anchoredCode, codeKey, hovered, codeDraft, 'cd');
 
   const messages = data.messages;
@@ -156,6 +159,16 @@ export function RepoLesson({ id, L }: { id: string; L: LessonState }) {
   };
 
   const lessonBusy = !!L.turn || data.busy;
+  const isMd = !!path && isMarkdownPath(path);
+  /** Switches a Markdown file between formatted and source, keeping the line at the top of the view. */
+  const toggleSource = () => {
+    const scroller = scrollerRef.current;
+    const shown = scroller?.querySelector<HTMLElement>('[data-code-text], [data-md-text]');
+    const line = scroller && shown && path ? topLine(scroller, shown) : null;
+    if (path) setAt({ path, line });
+    setFlash(null);
+    setFormatted((f) => !f);
+  };
 
   return (
     <div className="lesson-page paper-lesson-page">
@@ -174,7 +187,8 @@ export function RepoLesson({ id, L }: { id: string; L: LessonState }) {
                 ? (
                   <>
                     <RepoToolbar path={path} lines={path && lengths[path] !== undefined ? lengths[path] : null}
-                      filesOpen={filesOpen} onToggleFiles={() => setFilesOpen((o) => !o)} />
+                      filesOpen={filesOpen} onToggleFiles={() => setFilesOpen((o) => !o)}
+                      source={isMd && file && 'text' in file ? !formatted : null} onToggleSource={toggleSource} />
                     <div className="repo-body">
                       {filesOpen && (
                         <div className="repo-files">
@@ -199,7 +213,7 @@ export function RepoLesson({ id, L }: { id: string; L: LessonState }) {
                             setFocusId(sid);
                           })}>
                           {paintFallback && <HighlightBoxes pins={fileQs} geo={codeGeo} hovered={hovered} />}
-                          <CodeView repoId={repo.id} path={path} file={file} line={at?.line ?? null} scrollerRef={scrollerRef}
+                          <CodeView repoId={repo.id} path={path} file={file} line={at?.line ?? null} formatted={formatted} scrollerRef={scrollerRef}
                             flash={flash && flash.path === path ? flash : null} />
                           <PinMarkers pins={collapsedFile} geo={codeGeo} numbers={numbers} hovered={hovered} onHover={setHovered}
                             onReopen={(sid) => { setPin(sid, 'open'); setFocusId(sid); }} />

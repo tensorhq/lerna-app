@@ -6,6 +6,8 @@ import { CodeView, lineCount, type RepoFile } from '@/components/repo/CodeView';
 import { SelectionPopover } from '@/components/SelectionPopover';
 import { anchorHost, hostFor } from '@/lib/anchor/hosts';
 import { plainText, resolveAnchor } from '@/lib/anchor/textQuote';
+import { rangeForLines } from '@/lib/anchor/mdBlocks';
+import { CodeLinksContext } from '@/components/repo/CodeLinks';
 import type { Anchor, CodeAnchor } from '@/lib/types';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -143,5 +145,113 @@ describe('code anchors', () => {
     const shifted = '// header\n// more\n' + TS;
     const off = resolveAnchor(shifted, a)!;
     expect(shifted.slice(off.start, off.end)).toBe('  return x + y; // <b>sum</b>');
+  });
+});
+
+describe('a Markdown file shown formatted', () => {
+  const MD = [
+    '# Demo', //1
+    '', //2
+    '<p align="center">', //3
+    '  <img src="https://example.com/logo.png" width="200"/>', //4
+    '  <img src="assets/shot.png" alt="shot"/> <img src="art.svg" alt="diagram"/> <img src="notes.txt" alt="not an image"/>', //5
+    '</p>', //6
+    '', //7
+    'First paragraph', //8
+    'continues here, see [the adder](../src/add.ts#L3-L4).', //9
+    '', //10
+    '<script>window.__pwned = 1</script>', //11
+    '<a href="javascript:alert(1)" onclick="window.__pwned = 2">bad</a>', //12
+    '', //13
+    '- one', //14
+    '- two', //15
+    '',
+  ].join('\n');
+
+  function MdView({ formatted = true, onAsk, open }: { formatted?: boolean; onAsk?: (a: Anchor, q: string) => void; open?: (t: unknown) => void }) {
+    const scroller = createRef<HTMLDivElement>();
+    const surface = createRef<HTMLDivElement>();
+    const links = { resolve: (t: { path: string }) => (t.path === 'src/add.ts' ? t : null), open: open ?? (() => {}) } as never;
+    return (
+      <CodeLinksContext.Provider value={links}>
+        <div ref={scroller}>
+          <div ref={surface}>
+            <CodeView repoId={RID} path="docs/README.md" file={{ text: MD }} flash={null} formatted={formatted} scrollerRef={scroller} />
+            {onAsk && <SelectionPopover surfaceRef={surface} onDraft={() => {}} onAsk={onAsk} />}
+          </div>
+        </div>
+      </CodeLinksContext.Provider>
+    );
+  }
+  const md = () => host.querySelector<HTMLElement>('[data-md-text]')!;
+
+  it('renders headings, HTML layout and images; scripts, handlers and unsafe links are gone', () => {
+    mount(<MdView />);
+    expect(md().querySelector('h1')?.textContent).toBe('Demo');
+    expect(md().querySelector('p[align="center"]')).not.toBeNull();
+    const imgs = Array.from(md().querySelectorAll('img')).map((i) => i.getAttribute('src'));
+    const raw = (p: string) => `/api/repos/${encodeURIComponent(RID)}/raw?path=${encodeURIComponent(p)}`;
+    expect(imgs).toEqual(['https://example.com/logo.png', raw('docs/assets/shot.png'), raw('docs/art.svg')]);
+    expect(md().querySelector('.md-alt')?.textContent).toBe('not an image');
+    expect(md().querySelector('script')).toBeNull();
+    expect(md().innerHTML).not.toMatch(/onclick|javascript:/);
+    expect(host.querySelector('.code-line')).toBeNull();
+  });
+
+  it('a relative link opens the file in the code view', () => {
+    const open = vi.fn();
+    mount(<MdView open={open} />);
+    const a = Array.from(md().querySelectorAll('a')).find((x) => x.textContent === 'the adder')!;
+    act(() => { a.click(); });
+    expect(open).toHaveBeenCalledWith({ path: 'src/add.ts', start: 3, end: 4 });
+  });
+
+  it('blocks carry their source lines; pins find them by line', () => {
+    mount(<MdView />);
+    const p = Array.from(md().querySelectorAll('p')).find((x) => x.textContent?.startsWith('First'))!;
+    expect([p.dataset.ls, p.dataset.le]).toEqual(['8', '9']);
+    const a: CodeAnchor = { kind: 'code', repoId: RID, path: 'docs/README.md', startLine: 15, endLine: 15, exact: '- two', prefix: '', suffix: '' };
+    expect(hostFor(host, a)).toBe(md());
+    const r = rangeForLines(md(), 15, 15)!;
+    expect(r.toString()).toBe('two');
+  });
+
+  it('a selection asks with a code anchor on the source lines of the blocks it touches', () => {
+    const onAsk = vi.fn();
+    mount(<MdView onAsk={onAsk} />);
+    vi.useFakeTimers();
+    const p = Array.from(md().querySelectorAll('p')).find((x) => x.textContent?.startsWith('First'))!;
+    const t = p.firstChild as Text;
+    const r = document.createRange();
+    r.setStart(t, 0);
+    r.setEnd(t, 5);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(r);
+    act(() => { document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })); vi.runAllTimers(); });
+    const ta = host.querySelector<HTMLTextAreaElement>('form.ask textarea')!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(ta, 'Why?');
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    act(() => { ta.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+    const a = onAsk.mock.calls[0][0] as CodeAnchor;
+    expect(a).toMatchObject({ kind: 'code', repoId: RID, path: 'docs/README.md', startLine: 8, endLine: 9 });
+    expect(a.exact).toBe('First paragraph\ncontinues here, see [the adder](../src/add.ts#L3-L4).');
+    // The same anchor is found in the source view.
+    act(() => root!.render(<MdView formatted={false} />));
+    const code = host.querySelector<HTMLElement>('[data-code-text]')!;
+    expect(resolveAnchor(plainText(code), a)).not.toBeNull();
+  });
+
+  it('with formatted off, it is numbered source lines', () => {
+    mount(<MdView formatted={false} />);
+    expect(host.querySelector('[data-md-text]')).toBeNull();
+    expect(lines()).toHaveLength(15);
+  });
+
+  it('formatted does not apply to other files', () => {
+    mount(<CodeView repoId={RID} path="src/add.ts" file={{ text: TS }} flash={null} formatted scrollerRef={createRef()} />);
+    expect(host.querySelector('[data-md-text]')).toBeNull();
+    expect(lines()).toHaveLength(5);
   });
 });

@@ -2,10 +2,13 @@ import type { Repo } from '@/lib/types';
 import { cloneRepo } from './clone';
 import { parseGithubRef, repoId, splitTail } from './github';
 import type { RepoHost } from './host';
+import { repoImageType } from './images';
 import { readIndex, writeIndex } from './index';
 import { repoInfo, resolveCommit, RepoError, type GithubApi } from './meta';
 
 export const MAX_FILE_BYTES = 1_048_576;
+/** The largest image a README may show from the clone. */
+export const MAX_IMAGE_BYTES = 5 * 1_048_576;
 const NUL_WINDOW = 8192;
 
 type Deps = {
@@ -117,6 +120,17 @@ export function createRepoService(deps: Deps) {
       if (!buf) throw new RepoError('bad-ref', "That file isn't in this repo.");
       if (buf.length > MAX_FILE_BYTES || buf.subarray(0, NUL_WINDOW).includes(0)) return { notShown: true };
       return { text: buf.toString('utf8') };
+    },
+
+    /** An image in the repo (PNG, JPEG, GIF or WebP, at most MAX_IMAGE_BYTES), for a README shown formatted; null when it isn't one. */
+    async readImage(id: string, path: string): Promise<{ type: string; bytes: Buffer } | null> {
+      const type = repoImageType(path);
+      const h = deps.host();
+      const row = db.getRepo(id, h.machine);
+      const files = row ? readIndex(id, h.machine) : null;
+      if (!type || !row || !files || !files.includes(path)) return null;
+      const buf = await h.readFile(`${row.dir}/${path}`, MAX_IMAGE_BYTES + 1);
+      return buf && buf.length <= MAX_IMAGE_BYTES ? { type, bytes: buf } : null;
     },
   };
 }

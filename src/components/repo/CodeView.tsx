@@ -2,6 +2,9 @@
 
 import { memo, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { common, createLowlight } from 'lowlight';
+import { MarkdownFile } from '@/components/repo/MarkdownFile';
+import { blocksFor } from '@/lib/anchor/mdBlocks';
+import { isMarkdownPath } from '@/lib/repo/markdown';
 
 /** A file of the repo as the file route gives it, or why it couldn't be read. */
 export type RepoFile = { text: string } | { notShown: true } | { error: string };
@@ -71,26 +74,39 @@ const Lines = memo(function Lines({ repoId, path, text, ref }: { repoId: string;
   );
 });
 
-/** Scrolls `scroller` so line `n` of `lines` sits `ratio` of the way down the view. */
-function scrollToLine(scroller: HTMLElement, lines: HTMLElement, n: number, ratio: number) {
-  const el = lines.children[n - 1] as HTMLElement | undefined;
+/** The first and last elements showing lines [start, end]: numbered lines, or a formatted file's blocks. */
+function elsFor(view: HTMLElement, start: number, end: number): [HTMLElement, HTMLElement] | null {
+  if (view.hasAttribute('data-md-text')) {
+    const hit = blocksFor(view, start, end);
+    return hit.length ? [hit[0], hit[hit.length - 1]] : null;
+  }
+  const a = view.children[start - 1] as HTMLElement | undefined, b = view.children[end - 1] as HTMLElement | undefined;
+  return a && b ? [a, b] : null;
+}
+
+/** Scrolls `scroller` so line `n` of `view` sits `ratio` of the way down. */
+function scrollToLine(scroller: HTMLElement, view: HTMLElement, n: number, ratio: number) {
+  const el = elsFor(view, n, n)?.[0];
   if (!el) return;
   const top = el.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
   scroller.scrollTop += top - scroller.clientHeight * ratio;
 }
 
 /**
- * The open file: numbered, highlighted lines (language from the extension; plain when unknown). A new file
+ * The open file: numbered, highlighted lines (language from the extension; plain when unknown), or for a Markdown
+ * file with `formatted`, the file formatted as GitHub shows it. A new file (or the other view of it)
  * opens at `line` (or the top); `flash` (a link's range, a new object per click) scrolls there and paints
  * the lines briefly, with its own color, distinct from pins and find.
  */
-export function CodeView({ repoId, path, file, flash, line = null, scrollerRef }: {
+export function CodeView({ repoId, path, file, flash, line = null, formatted = false, scrollerRef }: {
   repoId: string;
   path: string | null;
   /** undefined while loading. */
   file: RepoFile | undefined;
   flash: { start: number; end: number } | null;
   line?: number | null;
+  /** Show a Markdown file formatted rather than as source lines. */
+  formatted?: boolean;
   scrollerRef: RefObject<HTMLElement | null>;
 }) {
   const linesRef = useRef<HTMLDivElement>(null);
@@ -98,27 +114,31 @@ export function CodeView({ repoId, path, file, flash, line = null, scrollerRef }
   /** The flashed range and where it sits (lines wrap, so it is measured). */
   const [shown, setShown] = useState<{ start: number; end: number; top: number; height: number } | null>(null);
   const placed = useRef<string | null>(null);
+  const md = !!path && formatted && isMarkdownPath(path);
+  const viewKey = `${path}:${md}`;
 
   // Passive effects: they run once the scroller (an ancestor) has its ref, even on the first mount.
   // A file just rendered: open it at its line (or the top), unless a flash places it.
   useEffect(() => {
     const scroller = scrollerRef.current, lines = linesRef.current;
-    if (text === null || !path || !scroller || !lines || placed.current === path) return;
-    placed.current = path;
+    if (text === null || !path || !scroller || !lines || placed.current === viewKey) return;
+    placed.current = viewKey;
     if (flash) return;
     scroller.scrollTop = 0;
     if (line && line > 1) scrollToLine(scroller, lines, line, 0);
-  }, [text, path, line, flash, scrollerRef]);
+  }, [text, path, viewKey, line, flash, scrollerRef]);
 
   useEffect(() => {
     const scroller = scrollerRef.current, lines = linesRef.current;
     if (!flash || text === null || !lines) { setShown(null); return; }
-    const first = lines.children[flash.start - 1] as HTMLElement | undefined;
-    const last = lines.children[flash.end - 1] as HTMLElement | undefined;
-    if (!first || !last) { setShown(null); return; }
+    const els = elsFor(lines, flash.start, flash.end);
+    const box = lines.parentElement;
+    if (!els || !box) { setShown(null); return; }
     if (scroller) scrollToLine(scroller, lines, flash.start, 1 / 3);
-    setShown({ ...flash, top: lines.offsetTop + first.offsetTop, height: last.offsetTop + last.offsetHeight - first.offsetTop });
-  }, [flash, text, scrollerRef]);
+    const base = box.getBoundingClientRect().top;
+    const top = els[0].getBoundingClientRect().top - base;
+    setShown({ ...flash, top, height: els[1].getBoundingClientRect().bottom - base - top });
+  }, [flash, text, viewKey, scrollerRef]);
   useEffect(() => {
     if (!shown) return;
     const t = setTimeout(() => setShown(null), FLASH_MS);
@@ -135,7 +155,9 @@ export function CodeView({ repoId, path, file, flash, line = null, scrollerRef }
         <div className="code-flash" aria-hidden data-start={shown.start} data-end={shown.end}
           style={{ top: shown.top, height: shown.height }} />
       )}
-      <Lines ref={linesRef} repoId={repoId} path={path} text={file.text} />
+      {md
+        ? <MarkdownFile ref={linesRef} repoId={repoId} path={path} text={file.text} />
+        : <Lines ref={linesRef} repoId={repoId} path={path} text={file.text} />}
     </div>
   );
 }

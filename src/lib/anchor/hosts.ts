@@ -1,11 +1,14 @@
-import { textQuote } from '@/lib/anchor/textQuote';
+import { linesOfRange, lineSpan, sourceOf } from '@/lib/anchor/mdBlocks';
+import { offsetsFromRange, rangeFromOffsets, textQuote } from '@/lib/anchor/textQuote';
 import { isCodeAnchor, isMessageAnchor, isPaperAnchor, type Anchor, type CodeAnchor } from '@/lib/types';
 
 /**
  * Anchor hosts: the elements whose `plainText` anchors are offsets into. A finished teacher message
  * (`[data-teacher-message][data-message-id]`), a PDF page's text layer
  * (`[data-paper-text][data-paper-id][data-page]`) or an open file's lines (`[data-code-text][data-repo-id][data-path]`,
- * whose plain text is the file's text, one `\n` after each line).
+ * whose plain text is the file's text, one `\n` after each line). A Markdown file shown formatted
+ * (`[data-md-text][data-repo-id][data-path]`) is a host too: its anchors are code anchors on the source lines its
+ * blocks came from.
  */
 
 /** The element under `surface` that `a` is anchored in, or null when it isn't rendered. */
@@ -17,7 +20,7 @@ export function hostFor(surface: HTMLElement, a: Anchor): HTMLElement | null {
   }
   if (isCodeAnchor(a)) {
     return surface.querySelector<HTMLElement>(
-      `[data-code-text][data-repo-id="${CSS.escape(a.repoId)}"][data-path="${CSS.escape(a.path)}"]`,
+      `:is([data-code-text], [data-md-text])[data-repo-id="${CSS.escape(a.repoId)}"][data-path="${CSS.escape(a.path)}"]`,
     );
   }
   if (!isMessageAnchor(a)) return null;
@@ -67,6 +70,34 @@ export function anchorHost(node: Node | null): AnchorHost | null {
     const { repoId, path } = code.dataset;
     if (!repoId || !path) return null;
     return { el: code, anchor: (plain, start, end) => codeAnchor(repoId, path, plain, start, end), snap: snapToLines };
+  }
+  const md = el.closest<HTMLElement>('[data-md-text]');
+  if (md) {
+    const { repoId, path } = md.dataset;
+    const source = sourceOf(md);
+    if (!repoId || !path || source === null) return null;
+    const lines = (start: number, end: number) => linesOfRange(md, rangeFromOffsets(md, start, end));
+    return {
+      el: md,
+      anchor(plain, start, end) {
+        const l = lines(start, end);
+        if (!l) return { kind: 'code', repoId, path, startLine: 1, endLine: 1, ...textQuote(plain, start, end) };
+        const span = lineSpan(source, l.start, l.end);
+        return codeAnchor(repoId, path, source, span.start, span.end);
+      },
+      // Widened to the whole blocks it touches, so what is highlighted is what the anchor covers.
+      snap(plain, start, end) {
+        const r = rangeFromOffsets(md, start, end);
+        const a = (r.startContainer instanceof Element ? r.startContainer : r.startContainer.parentElement)?.closest<HTMLElement>('[data-ls]');
+        const b = (r.endContainer instanceof Element ? r.endContainer : r.endContainer.parentElement)?.closest<HTMLElement>('[data-ls]');
+        if (!a || !b || !md.contains(a) || !md.contains(b)) return { start, end };
+        const wide = md.ownerDocument.createRange();
+        wide.setStart(a, 0);
+        wide.setEnd(b, b.childNodes.length);
+        const off = offsetsFromRange(md, wide);
+        return off && off.end > off.start ? off : { start, end };
+      },
+    };
   }
   const layer = el.closest<HTMLElement>('[data-paper-text]');
   const paperId = layer?.dataset.paperId;

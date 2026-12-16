@@ -11,7 +11,7 @@ import type { RepoHost } from '@/lib/repo/host';
 
 const SHA = 'a'.repeat(40);
 const SHA2 = 'b'.repeat(40);
-const FILES = ['README.md', 'src/a.ts', 'docs/guide/x.md', 'big.bin'];
+const FILES = ['README.md', 'src/a.ts', 'docs/guide/x.md', 'big.bin', 'assets/logo.png', 'logo.svg'];
 
 const api = (shas: Record<string, string> = { main: SHA, 'feature/x': SHA2 }): GithubApi => ({
   authed: async () => true,
@@ -166,5 +166,28 @@ describe('repos.readFile', () => {
     const { s, id } = await open();
     expect(s.tree(id)).toEqual({ files: FILES });
     expect(s.tree('zzz')).toBeNull();
+  });
+});
+
+describe('repos.readImage', () => {
+  async function open() {
+    const s = make();
+    const r = await s.get('https://github.com/a/b');
+    return { s, id: r.id };
+  }
+  it('reads an indexed PNG with its type, capped at 5 MB', async () => {
+    const { s, id } = await open();
+    const r = await s.readImage(id, 'assets/logo.png');
+    expect(r?.type).toBe('image/png');
+    expect(readFile).toHaveBeenCalledWith(`/r/${id}/assets/logo.png`, 5 * 1_048_576 + 1);
+  });
+  it('refuses text files, files outside the index and oversized images; SVG is an image', async () => {
+    const { s, id } = await open();
+    expect(await s.readImage(id, 'README.md')).toBeNull();
+    expect(await s.readImage(id, '../../etc/x.png')).toBeNull();
+    expect(readFile).not.toHaveBeenCalled();
+    readFile.mockResolvedValueOnce(Buffer.alloc(5 * 1_048_576 + 1));
+    expect(await s.readImage(id, 'assets/logo.png')).toBeNull();
+    expect((await s.readImage(id, 'logo.svg'))?.type).toBe('image/svg+xml');
   });
 });
