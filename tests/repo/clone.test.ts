@@ -182,6 +182,24 @@ describe('sshHost with hostile values', () => {
 });
 
 describe('localHost', () => {
+  it('root() is the real path under a symlinked LERNA_HOME', async () => {
+    const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'lerna-symhome-')));
+    const prev = process.env.LERNA_HOME;
+    try {
+      fs.mkdirSync(path.join(tmp, 'real'));
+      fs.symlinkSync(path.join(tmp, 'real'), path.join(tmp, 'link'));
+      process.env.LERNA_HOME = path.join(tmp, 'link');
+      const h = localHost();
+      const root = await h.root();
+      expect(root).toBe(path.join(tmp, 'real', 'repos'));
+      fs.mkdirSync(path.join(root, 'a__b@1'));
+      fs.writeFileSync(path.join(root, 'a__b@1', 'f.txt'), 'ok');
+      expect((await h.readFile(path.join(root, 'a__b@1', 'f.txt'), 10))?.toString()).toBe('ok');
+    } finally {
+      if (prev === undefined) delete process.env.LERNA_HOME; else process.env.LERNA_HOME = prev;
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
   it('refuses a symlink that leaves the repos folder, and reads normal files', async () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lerna-sym-'));
     const prev = process.env.LERNA_HOME;

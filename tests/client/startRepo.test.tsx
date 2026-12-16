@@ -76,8 +76,16 @@ describe('start screen: Read a repo', () => {
     expect(JSON.parse(reposCalls()[0][1].body)).toEqual({ ref: 'https://github.com/a/b' });
     await act(async () => { release(new Response(JSON.stringify({ id: 'a__b@abc123def456' }), { status: 200 })); });
     expect(postSSE.mock.calls[0][0]).toBe('/api/lessons');
-    expect(postSSE.mock.calls[0][1]).toEqual({ repoId: 'a__b@abc123def456', bookId: 'b1' });
+    expect(postSSE.mock.calls[0][1]).toEqual({ repoId: 'a__b@abc123def456', subpath: '', ref: null, bookId: 'b1' });
     expect(push).toHaveBeenCalledWith('/lessons/L1');
+  });
+
+  it('sends the subpath and ref the clone step returned along with the repo id', async () => {
+    reposResponse = async () => new Response(JSON.stringify({ id: 'a__b@abc123def456', subpath: 'docs/x', ref: 'v2' }), { status: 200 });
+    await mount();
+    await type('https://github.com/a/b/tree/v2/docs/x');
+    await send();
+    expect(postSSE.mock.calls[0][1]).toMatchObject({ repoId: 'a__b@abc123def456', subpath: 'docs/x', ref: 'v2' });
   });
 
   it('topic mode: a bare owner/repo stays a topic', async () => {

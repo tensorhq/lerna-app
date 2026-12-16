@@ -126,6 +126,7 @@ export function RepoLesson({ id, L }: { id: string; L: LessonState }) {
     [sqs, repo.id, path]);
   const coachQs = useMemo(() => sqs.filter((q) => isMessageAnchor(q.anchor) && q.state !== 'closed'), [sqs]);
   const closed = sqs.filter((q) => q.state === 'closed');
+  const otherFileQs = sqs.filter((q) => isCodeAnchor(q.anchor) && q.anchor.repoId === repo.id && q.anchor.path !== path && q.state !== 'closed');
   const openFilePins = fileQs.filter((q) => q.state === 'open');
   const gutterOpen = openFilePins.length > 0;
   const collapsedFile = fileQs.filter((q) => q.state === 'collapsed');
@@ -228,7 +229,7 @@ export function RepoLesson({ id, L }: { id: string; L: LessonState }) {
                 )}
             </div>
 
-            <LernaColumn L={L} drawer={drawer} mode={mode} pins={coachQs} closed={closed} numbers={numbers}
+            <LernaColumn L={L} drawer={drawer} mode={mode} pins={coachQs} closed={closed} elsewhere={otherFileQs} numbers={numbers}
               hovered={hovered} setHovered={setHovered} focusId={focusId} setFocusId={setFocusId} paintFallback={paintFallback}
               onAsk={onAsk} onReopen={reopen} relayout={`${files ? 1 : 0}:${Object.keys(lengths).length}`}
               hint="Select any lines of code, or any passage here, to ask about them." />

@@ -76,7 +76,7 @@ export function HomeView() {
   }, [books, lessons]);
 
   /** Start the lesson, wait only for its id (first `meta` event), then go there; it keeps running server-side. */
-  const startLesson = async (subject: { topic: string } | { paperId: string } | { repoId: string }) => {
+  const startLesson = async (subject: { topic: string } | { paperId: string } | { repoId: string; subpath: string; ref: string | null }) => {
     setStarting(true);
     setError(null);
     setFolderError(null);
@@ -126,17 +126,20 @@ export function HomeView() {
     setError(null);
     setPaperError(null);
     let repoId: string | null = null;
+    let focus: { subpath: string; ref: string | null } = { subpath: '', ref: null };
     try {
       const res = await fetch('/api/repos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(bare ? { ref, bare: true } : { ref }) });
       const body = await res.json().catch(() => null);
-      if (res.ok && body?.id) repoId = body.id as string;
-      else setPaperError(body?.error || res.statusText || 'Could not read the repo.');
+      if (res.ok && body?.id) {
+        repoId = body.id as string;
+        focus = { subpath: typeof body.subpath === 'string' ? body.subpath : '', ref: typeof body.ref === 'string' ? body.ref : null };
+      } else setPaperError(body?.error || res.statusText || 'Could not read the repo.');
     } catch (err) {
       setPaperError(String(err));
     }
     setCloning(false);
     if (!repoId) { setStarting(false); return; }
-    await startLesson({ repoId });
+    await startLesson({ repoId, ...focus });
   };
 
   const start = async (e: React.FormEvent) => {

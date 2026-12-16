@@ -50,7 +50,7 @@ function build() {
   const papers = createPaperFetcher({ repo });
   const repos = createRepoService({
     db: repo,
-    api: githubApi(),
+    api: githubApi({ ghSetting: repo.getSetting('gh_path') }),
     host: () => {
       const cfg = claudeConfig(repo.getSetting);
       return cfg.transport === 'ssh' ? sshHost(cfg.host, cfg.installId) : localHost();

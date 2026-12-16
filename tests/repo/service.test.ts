@@ -120,6 +120,12 @@ describe('repos.get', () => {
     expect(run).toHaveBeenCalledWith(['sh', '-c', 'command -v gh >/dev/null && gh auth status >/dev/null 2>&1']);
     expect(clone).toHaveBeenCalledWith(host, expect.objectContaining({ useGh: false }));
   });
+  it('on a server with gh signed in, the clone carries no path from this Mac', async () => {
+    const run = vi.fn(async () => ({ code: 0, stdout: '', stderr: '' }));
+    host = { ...host, machine: 'ssh:h', run };
+    await make().get('https://github.com/a/b');
+    expect(clone).toHaveBeenCalledWith(host, expect.objectContaining({ useGh: true, ghPath: null }));
+  });
 });
 
 describe('repos.readFile', () => {

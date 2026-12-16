@@ -43,8 +43,13 @@ export async function POST(req: Request) {
   const server = getServer();
   if (bookId !== undefined && !server.repo.getBook(bookId)) return Response.json({ error: 'book not found' }, { status: 400 });
   if (paperId && !server.repo.getPaper(paperId)) return Response.json({ error: 'paper not found' }, { status: 400 });
-  const ghRepo = repoId ? server.repo.getRepo(repoId, machineOf(server.repo.getSetting)) : null;
-  if (repoId && !ghRepo) return Response.json({ error: 'repo not found' }, { status: 400 });
+  const stored = repoId ? server.repo.getRepo(repoId, machineOf(server.repo.getSetting)) : null;
+  if (repoId && !stored) return Response.json({ error: 'repo not found' }, { status: 400 });
+  // The stored row keeps the first-ever subpath and ref; this lesson's own come from the request.
+  const subpath = body?.subpath === undefined ? stored?.subpath ?? '' : body.subpath;
+  const ref = body?.ref === undefined ? stored?.ref ?? null : body.ref;
+  if (repoId && (typeof subpath !== 'string' || (ref !== null && (typeof ref !== 'string' || ref.length > 256 || /[\0\r\n]/.test(ref))))) return Response.json({ error: 'invalid subpath or ref' }, { status: 400 });
+  const ghRepo = stored ? { ...stored, subpath: subpath as string, ref: ref as string | null } : null;
   let folders: Folder[] = [];
   try {
     if (input.length) folders = await checkFolders(input, claudeConfig(server.repo.getSetting));
@@ -56,6 +61,7 @@ export async function POST(req: Request) {
   if (ghRepo) {
     const files = server.repos.tree(ghRepo.id)?.files;
     if (!files) return Response.json({ error: 'repo not found' }, { status: 400 });
+    if (ghRepo.subpath && !files.some((f) => f.startsWith(`${ghRepo.subpath}/`))) return Response.json({ error: 'invalid subpath or ref' }, { status: 400 });
     repoContext = { files, readme: await readReadme(server.repos, ghRepo.id, ghRepo.subpath, files) };
   }
   let started;

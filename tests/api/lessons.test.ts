@@ -2,6 +2,8 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { NotFoundError } from '@/lib/lesson/service';
 import { openDb } from '@/lib/db/db';
 import { createRepo } from '@/lib/db/repo';
+import { createFakeRunner } from '@/lib/claude/runner';
+import { createLessonService } from '@/lib/lesson/service';
 import { POST } from '@/app/api/lessons/route';
 import { GET as getLesson } from '@/app/api/lessons/[id]/route';
 
@@ -86,6 +88,36 @@ describe('POST /api/lessons', () => {
     expect(started[0][1]).toMatchObject({ id: r.id });
     expect(started[0][2]).toEqual({ files: ['README.md', 'docs/README.md', 'a.ts'], readme: '# docs/README.md' });
     expect(reads).toEqual(['docs/README.md']);
+  });
+  it('each repo lesson keeps its own subpath and ref, whatever the stored row holds', async () => {
+    const repo = createRepo(openDb(':memory:'));
+    const r = { id: 'a__b@0123456789ab', machine: 'local', owner: 'a', name: 'b', ref: null, sha: '0123456789ab', subpath: '', dir: '/d',
+      description: '', language: null, defaultBranch: 'main', sizeKb: 1, url: 'u', clonedAt: 1 };
+    repo.putRepo(r);
+    const runner = createFakeRunner(() => [{ type: 'session', sessionId: 's' }, { type: 'done', sessionId: 's', text: 'x' }]);
+    g.__lerna = { repo, repos: {
+      tree: () => ({ files: ['README.md', 'docs/a.md', 'src/x.ts'] }),
+      readFile: async () => ({ notShown: true }),
+    }, lessons: createLessonService({ repo, runner }) };
+    const run = async (extra: object) => { const res = await post({ repoId: r.id, ...extra }); expect(res.status).toBe(200); await res.text(); };
+    await run({ subpath: 'docs', ref: 'v1' });
+    await run({ subpath: 'src', ref: null });
+    const ls = repo.listLessons().sort((x, y) => x.createdAt - y.createdAt || x.title.localeCompare(y.title));
+    expect(ls.map((l) => l.title).sort()).toEqual(['a/b/docs', 'a/b/src']);
+    const byTitle = Object.fromEntries(ls.map((l) => [l.title, repo.lessonRepo(l.id)!]));
+    expect(byTitle['a/b/docs']).toMatchObject({ subpath: 'docs', ref: 'v1' });
+    expect(byTitle['a/b/src']).toMatchObject({ subpath: 'src', ref: null });
+    expect(repo.getRepo(r.id, 'local')).toMatchObject({ subpath: '', ref: null });
+  });
+  it('rejects a subpath missing from the clone and a bad ref', async () => {
+    const { repo } = setup();
+    const r = { id: 'a__b@0123456789ab', machine: 'local', owner: 'a', name: 'b', ref: null, sha: '0123456789ab', subpath: '', dir: '/d',
+      description: '', language: null, defaultBranch: 'main', sizeKb: 1, url: 'u', clonedAt: 1 };
+    repo.putRepo(r);
+    for (const extra of [{ subpath: 'nope' }, { subpath: 'a.ts' }, { subpath: 3 }, { ref: 'x'.repeat(257) }, { ref: 'a\nb' }, { ref: 'a\0b' }, { ref: 5 }]) {
+      const res = await post({ repoId: r.id, ...extra });
+      expect(res.status, JSON.stringify(extra)).toBe(400);
+    }
   });
   it('GET lesson includes the repo', async () => {
     const { repo } = setup();

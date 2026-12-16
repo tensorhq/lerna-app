@@ -22,6 +22,8 @@ export type GithubApi = { get(path: string): Promise<{ status: number; json: unk
 export type GithubApiDeps = {
   /** undefined: look for gh; null: no gh. */
   ghPath?: string | null;
+  /** The `gh_path` setting: wins over the login-shell lookup when it exists. */
+  ghSetting?: string | null;
   ghAuthed?: (ghPath: string) => Promise<boolean>;
   runGh?: (ghPath: string, args: string[]) => Promise<{ code: number; stdout: string; stderr: string }>;
   fetch?: (url: string, init: { headers: Record<string, string> }) => Promise<{ status: number; json(): Promise<unknown> }>;
@@ -43,7 +45,7 @@ export function githubApi(deps: GithubApiDeps = {}): GithubApi {
   const doFetch = deps.fetch ?? ((url, init) => fetch(url, init));
   const home = os.homedir();
   const ghPath = deps.ghPath !== undefined ? deps.ghPath
-    : findBinary({ setting: null, loginShellLookup: () => loginShellLookup('gh'), exists: isExecutable, home }, GH_KNOWN(home));
+    : findBinary({ setting: deps.ghSetting ?? null, loginShellLookup: () => loginShellLookup('gh'), exists: isExecutable, home }, GH_KNOWN(home));
   const checkAuthed = deps.ghAuthed ?? (async (p: string) => (await runGh(p, ['auth', 'status'])).code === 0);
   let ready: Promise<boolean> | null = null;
   const settle = () => (ready ??= ghPath ? checkAuthed(ghPath).catch(() => false) : Promise.resolve(false));

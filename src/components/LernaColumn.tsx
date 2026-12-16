@@ -106,7 +106,7 @@ export function NotesPane({ N, numbers, header }: { N: ReturnType<typeof useNote
  * `relayout` is anything that changes the replies' layout from outside (links resolving).
  */
 export function LernaColumn({
-  L, drawer, mode, pins, closed, numbers, hovered, setHovered, focusId, setFocusId, paintFallback, onAsk, onReopen,
+  L, drawer, mode, pins, closed, elsewhere, numbers, hovered, setHovered, focusId, setFocusId, paintFallback, onAsk, onReopen,
   linkify = same, relayout = '', hint,
 }: {
   L: LessonState;
@@ -114,6 +114,8 @@ export function LernaColumn({
   mode: 'lesson' | 'notes';
   pins: SideQuestion[];
   closed: SideQuestion[];
+  /** Repo lessons: pins on files other than the open one. */
+  elsewhere?: SideQuestion[];
   numbers: Record<string, number>;
   hovered: string | null;
   setHovered: (id: string | null) => void;
@@ -211,7 +213,7 @@ export function LernaColumn({
           {messages.length > 1 && !lessonBusy && <p className="hint">{hint}</p>}
         </div>
         <Composer disabled={lessonBusy} onSend={L.sendTurn}
-          above={closed.length > 0 && <HiddenPins closed={closed} numbers={numbers} onReopen={onReopen} />} />
+          above={(closed.length > 0 || (elsewhere?.length ?? 0) > 0) && <HiddenPins closed={closed} elsewhere={elsewhere} numbers={numbers} onReopen={onReopen} />} />
         {!notesMode && <SelectionPopover surfaceRef={colRef} onDraft={onDraft} onAsk={onAsk} />}
       </div>
     </div>

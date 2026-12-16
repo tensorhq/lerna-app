@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { githubApi, repoInfo, resolveCommit, RepoError, type GithubApi } from '@/lib/repo/meta';
 
@@ -48,6 +51,19 @@ describe('githubApi and repoInfo', () => {
     const api = githubApi({ ghPath: null, fetch: async (_u, init) => { headers = init.headers; return { status: 200, json: async () => info }; } });
     await repoInfo(api, 'a', 'b');
     expect(headers['User-Agent']).toBe('Lerna');
+  });
+});
+
+describe('gh_path setting', () => {
+  it('a configured gh_path that exists wins over the login-shell lookup', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lerna-gh-'));
+    try {
+      const gh = path.join(dir, 'gh');
+      fs.writeFileSync(gh, '#!/bin/sh\n', { mode: 0o755 });
+      expect(githubApi({ ghSetting: gh }).ghPath()).toBe(gh);
+      // A setting that does not exist is ignored (falls back to the lookup).
+      expect(githubApi({ ghSetting: path.join(dir, 'missing') }).ghPath()).not.toBe(path.join(dir, 'missing'));
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   });
 });
 

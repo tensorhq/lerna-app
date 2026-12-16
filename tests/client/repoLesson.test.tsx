@@ -215,6 +215,26 @@ describe('RepoLesson', () => {
     expect(host.querySelector('.paper-coach [data-pin-id="c1"]')).toBeNull();
   });
 
+  it('pins on other files are listed with the file name; choosing one opens that file and the pin', async () => {
+    const pin = sq('c1', { kind: 'code', repoId: RID, path: 'src/server.ts', startLine: 3, endLine: 3, exact: 'const port = 8080;', prefix: '', suffix: '' });
+    const L = state({ sideQuestions: [pin] as never });
+    await mount(<RepoLesson id="L1" L={L} />);
+    // README is open; the pin lives on server.ts and would otherwise be nowhere.
+    const toggle = host.querySelector<HTMLButtonElement>('.hidden-toggle')!;
+    expect(toggle).not.toBeNull();
+    await act(async () => { toggle.click(); });
+    const item = host.querySelector('[data-elsewhere-id="c1"]')!;
+    expect(item.textContent).toContain('server.ts');
+    expect(item.textContent).toContain('Q c1?');
+    await act(async () => { item.querySelector('button')!.click(); });
+    await settle();
+    expect(L.setPinState).toHaveBeenCalledWith('c1', 'open');
+    expect(host.querySelector('.repo-toolbar')!.textContent).toContain('src/server.ts');
+    expect(host.querySelector('aside.gutter [data-pin-id="c1"]')).not.toBeNull();
+    // On its own file the pin is no longer listed as elsewhere.
+    expect(host.querySelector('[data-elsewhere-id="c1"]')).toBeNull();
+  });
+
   it('pins on Lerna’s replies sit under their reply', async () => {
     const pin = sq('s1', { messageId: 'm1', exact: 'Start', prefix: '', suffix: ' at' });
     await mount(<RepoLesson id="L1" L={state({ sideQuestions: [pin] as never })} />);

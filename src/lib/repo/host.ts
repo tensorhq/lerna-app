@@ -25,7 +25,8 @@ export function localHost(): RepoHost {
     async root() {
       const dir = path.join(lernaHome(), 'repos');
       fs.mkdirSync(dir, { recursive: true });
-      return dir;
+      // The real path, like the folder checks store, so a symlinked LERNA_HOME still matches.
+      return fs.realpathSync(dir);
     },
     run(argv, opts = {}) {
       return new Promise((resolve) => {
@@ -60,7 +61,8 @@ export function localHost(): RepoHost {
         if (!rel || rel.startsWith('..') || path.isAbsolute(rel) || first.startsWith('.')) return null;
         if (!real.startsWith(path.join(root, first) + path.sep)) return null;
         // The clone the caller named (from the path as given) must be the clone the real path is in.
-        const named = path.relative(path.join(lernaHome(), 'repos'), path.resolve(abs)).split(path.sep)[0];
+        const lexical = path.relative(path.join(lernaHome(), 'repos'), path.resolve(abs));
+        const named = (lexical.startsWith('..') ? path.relative(root, path.resolve(abs)) : lexical).split(path.sep)[0];
         if (named !== first) return null;
         fd = fs.openSync(abs, 'r');
         if (!fs.fstatSync(fd).isFile()) return null;

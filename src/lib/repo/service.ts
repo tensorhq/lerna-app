@@ -42,7 +42,7 @@ export function createRepoService(deps: Deps) {
     const running = inflight.get(key);
     if (running) return running;
     const p = (async () => {
-      const r = await clone(h, { owner: info.owner, repo: info.repo, ref, sha, useGh: await ghOn(h), ghPath: api.ghPath() });
+      const r = await clone(h, { owner: info.owner, repo: info.repo, ref, sha, useGh: await ghOn(h), ghPath: h.machine === 'local' ? api.ghPath() : null });
       writeIndex(id, h.machine, r.files);
       return { ...r, stored };
     })();
