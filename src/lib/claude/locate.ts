@@ -49,8 +49,8 @@ export function isExecutable(p: string): boolean {
   }
 }
 
-/** `$SHELL -lc 'command -v <name>'` (name is a constant: claude or uv), 5 s at most. Profile scripts may print; the answer is the last absolute line. */
-export function loginShellLookup(name: 'claude' | 'uv' = 'claude'): string | null {
+/** `$SHELL -lc 'command -v <name>'` (name is a closed union: claude, uv or gh), 5 s at most. Profile scripts may print; the answer is the last absolute line. */
+export function loginShellLookup(name: 'claude' | 'uv' | 'gh' = 'claude'): string | null {
   const shell = process.env.SHELL || (process.platform === 'darwin' ? '/bin/zsh' : '/bin/sh');
   try {
     const out = execFileSync(/*turbopackIgnore: true*/ shell, ['-lc', `command -v ${name}`], {
@@ -60,6 +60,11 @@ export function loginShellLookup(name: 'claude' | 'uv' = 'claude'): string | nul
   } catch {
     return null;
   }
+}
+
+/** Where `gh` lives when the login shell can't say. */
+export function GH_KNOWN(_home: string): string[] {
+  return ['/opt/homebrew/bin/gh', '/usr/local/bin/gh'];
 }
 
 /** findClaude with the real machine. */
