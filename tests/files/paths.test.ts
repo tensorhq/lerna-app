@@ -42,6 +42,6 @@ describe('normalizePath', () => {
 
 describe('LIMITS', () => {
   it('has the file and lesson caps', () => {
-    expect(LIMITS).toEqual({ fileBytes: 20 * 1024 * 1024, lessonBytes: 200 * 1024 * 1024 });
+    expect(LIMITS).toEqual({ fileBytes: 20 * 1024 * 1024, lessonBytes: 200 * 1024 * 1024, paperBytes: 50 * 1024 * 1024 });
   });
 });

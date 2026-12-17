@@ -861,3 +861,8 @@ a.paper-ref:hover, a.code-ref:hover { text-decoration-style: solid; }
     box-shadow: 0 4px 14px -8px rgba(60, 40, 10, 0.4);
   }
 }
+
+/* A file dragged over the start box: outline it and name what dropping does. */
+.start { position: relative; }
+.start.dragging { outline: 2px dashed var(--ink); outline-offset: 6px; border-radius: 2px; }
+.start-drop-label { position: absolute; right: 0; top: -22px; font: 600 11px/1 var(--sans); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-2); pointer-events: none; }

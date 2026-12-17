@@ -2,12 +2,15 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type DragEvent } from 'react';
 import { BookPicker, useBooks } from '@/components/BookPicker';
 import { FolderList } from '@/components/FolderList';
 import { ErrorBanner } from '@/components/ErrorBanner';
+import { readBase64 } from '@/components/files/DropZone';
 import { postSSE, type StreamError } from '@/lib/client/sse';
 import { placeholderOnTab } from '@/lib/client/placeholder';
+import { LIMITS, mb } from '@/lib/files/limits';
+import { looksLikePdfPath } from '@/lib/files/pdfPath';
 import { parseArxivRef } from '@/lib/paper/arxiv';
 import { parseGithubRef } from '@/lib/repo/github';
 import type { Folder, Lesson } from '@/lib/types';
@@ -15,9 +18,16 @@ import { LernaMark } from '@/components/LernaMark';
 
 const TOPIC_HINT = 'Teach me attention in transformers';
 const PAPER_HINT = 'https://arxiv.org/abs/1706.03762';
+const PAPER_PLACEHOLDER = `${PAPER_HINT} or drop a PDF`;
+const NOT_A_PDF = 'That isn\'t a PDF.';
+// The server's words (MSG.tooLarge in lib/paper/fetch.ts).
+const PDF_TOO_LARGE = `That PDF is over ${mb(LIMITS.paperBytes)}, too large to open.`;
 const REPO_HINT = 'https://github.com/owner/repo';
 
 type Mode = 'topic' | 'paper' | 'repo';
+
+const hasFiles = (e: { dataTransfer: DataTransfer | null }) => Array.from(e.dataTransfer?.types ?? []).includes('Files');
+const isPdf = (f: File) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
 
 const when = (t: number) =>
   new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: new Date(t).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
@@ -41,6 +51,9 @@ export function HomeView() {
   /** Paper / repo mode: the field holds an arXiv link or ID / a GitHub repo instead of a topic. */
   const [mode, setMode] = useState<Mode>('topic');
   const [fetching, setFetching] = useState(false);
+  /** The paper being opened is a PDF (dropped or by path), not an arXiv fetch. */
+  const [fromPdf, setFromPdf] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const [cloning, setCloning] = useState(false);
   const [paperError, setPaperError] = useState<string | null>(null);
   const [error, setError] = useState<StreamError | null>(null);
@@ -99,15 +112,24 @@ export function HomeView() {
     if (!went) setStarting(false);
   };
 
-  /** Resolve an arXiv reference to a stored paper (the server fetches it), then start its lesson. */
-  const startPaper = async (ref: string) => {
+  // A PDF dropped beside the start box must not open in the window in place of the home screen.
+  useEffect(() => {
+    const stop = (e: globalThis.DragEvent) => { if (hasFiles(e)) e.preventDefault(); };
+    window.addEventListener('dragover', stop);
+    window.addEventListener('drop', stop);
+    return () => { window.removeEventListener('dragover', stop); window.removeEventListener('drop', stop); };
+  }, []);
+
+  /** Resolve an arXiv reference, a PDF path or an uploaded PDF to a stored paper (the server does it), then start its lesson. */
+  const startPaper = async (source: { ref: string } | { path: string } | { upload: { name: string; data: string } }) => {
+    setFromPdf(!('ref' in source));
     setFetching(true);
     setStarting(true);
     setError(null);
     setPaperError(null);
     let paperId: string | null = null;
     try {
-      const res = await fetch('/api/papers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ref }) });
+      const res = await fetch('/api/papers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(source) });
       const body = await res.json().catch(() => null);
       if (res.ok && body?.id) paperId = body.id as string;
       else setError({ error: 'failed', message: body?.error || res.statusText || 'Could not fetch the paper.', status: res.status });
@@ -117,6 +139,41 @@ export function HomeView() {
     setFetching(false);
     if (!paperId) { setStarting(false); return; }
     await startLesson({ paperId });
+  };
+
+  /** A dropped PDF (the first one, if several): refused before reading when over the paper limit. */
+  const dropPdf = async (files: File[]) => {
+    const f = files.find(isPdf);
+    if (!f) { setPaperError(NOT_A_PDF); return; }
+    if (f.size > LIMITS.paperBytes) { setPaperError(PDF_TOO_LARGE); return; }
+    setPaperError(null);
+    setFromPdf(true);
+    setFetching(true); // the file is read first; the form stays busy meanwhile
+    setStarting(true);
+    let data: string;
+    try { data = await readBase64(f); } catch (err) { setFetching(false); setStarting(false); setError({ error: 'failed', message: `Couldn't read ${f.name}: ${err instanceof Error ? err.message : String(err)}` }); return; }
+    await startPaper({ upload: { name: f.name, data } });
+  };
+
+  const dropZone = {
+    onDragEnter: (e: DragEvent) => { if (hasFiles(e)) { e.preventDefault(); setDragging(true); } },
+    onDragOver: (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+      setDragging(true);
+    },
+    onDragLeave: (e: DragEvent) => {
+      if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+      setDragging(false);
+    },
+    onDrop: (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      setDragging(false);
+      if (starting) return;
+      void dropPdf(Array.from(e.dataTransfer.files)); // read now: the drop's data is gone once the handler returns
+    },
   };
 
   /** Clone the repo (the server does it, which can take a while) and store it, then start its lesson. */
@@ -146,10 +203,12 @@ export function HomeView() {
     e.preventDefault();
     const t = topic.trim();
     if (!t || starting) return;
+    // A single path to a PDF opens it as a paper, in any mode.
+    if (looksLikePdfPath(t)) { await startPaper({ path: t }); return; }
     // A pasted arXiv link or ID is a paper even in topic mode (a topic is never a bare arXiv id).
     if (mode === 'paper' || (mode === 'topic' && parseArxivRef(t))) {
       if (!parseArxivRef(t)) { setPaperError('That doesn’t look like an arXiv link or ID.'); return; }
-      await startPaper(t);
+      await startPaper({ ref: t });
       return;
     }
     // A pasted GitHub link is a repo in topic mode; a bare owner/repo only in repo mode.
@@ -175,7 +234,7 @@ export function HomeView() {
         </div>
       )}
       <ErrorBanner error={error} onDismiss={() => setError(null)} />
-      <form className="start" onSubmit={start}>
+      <form className={`start${dragging ? ' dragging' : ''}`} onSubmit={start} {...dropZone}>
         <input
           autoFocus
           value={topic}
@@ -185,13 +244,14 @@ export function HomeView() {
             const filled = placeholderOnTab(e, topic, hint);
             if (filled !== null) { e.preventDefault(); setTopic(filled); }
           }}
-          placeholder={hint}
+          placeholder={mode === 'paper' ? PAPER_PLACEHOLDER : hint}
           disabled={starting}
           aria-label={mode === 'paper' ? 'arXiv paper' : mode === 'repo' ? 'GitHub repo' : 'Lesson topic'}
         />
         <button type="submit" disabled={starting || !topic.trim()}>
-          {fetching ? 'Fetching the paper…' : cloning ? 'Cloning the repo…' : starting ? 'Starting…' : mode === 'paper' ? 'Read paper' : mode === 'repo' ? 'Read repo' : 'Start lesson'}
+          {fetching ? (fromPdf ? 'Opening the paper…' : 'Fetching the paper…') : cloning ? 'Cloning the repo…' : starting ? 'Starting…' : mode === 'paper' ? 'Read paper' : mode === 'repo' ? 'Read repo' : 'Start lesson'}
         </button>
+        {dragging && <span className="start-drop-label">Read this paper</span>}
       </form>
       {paperError && <p className="folder-error" role="alert">{paperError}</p>}
       <div className="start-meta">

@@ -58,7 +58,7 @@ describe('start screen: Read a paper', () => {
   it('toggles into paper mode and back', async () => {
     await mount();
     await act(async () => { toggle('Read a paper').click(); });
-    expect(input().placeholder).toBe('https://arxiv.org/abs/1706.03762');
+    expect(input().placeholder).toBe('https://arxiv.org/abs/1706.03762 or drop a PDF');
     expect(input().getAttribute('aria-label')).toBe('arXiv paper');
     expect(submit().textContent).toBe('Read paper');
     expect(toggle('Read a paper')).toBeUndefined();
@@ -145,5 +145,88 @@ describe('start screen: Read a paper', () => {
     expect(input().disabled).toBe(false);
     expect(submit().textContent).toBe('Read paper');
     expect(submit().disabled).toBe(false);
+  });
+});
+
+const pdf = (name = 'paper.pdf', size?: number) => {
+  const f = new File(['%PDF-1.4 hi'], name, { type: name.endsWith('.pdf') ? 'application/pdf' : 'text/plain' });
+  if (size !== undefined) Object.defineProperty(f, 'size', { value: size });
+  return f;
+};
+const drop = (files: File[]) => act(async () => {
+  const e = new Event('drop', { bubbles: true, cancelable: true });
+  Object.defineProperty(e, 'dataTransfer', { value: { types: ['Files'], files, items: [] } });
+  host.querySelector('form.start')!.dispatchEvent(e);
+  await new Promise((r) => setTimeout(r, 50)); // FileReader
+});
+
+describe('start screen: a PDF starts a paper lesson', () => {
+  it('a dropped PDF posts an upload, then starts the lesson', async () => {
+    await mount();
+    await drop([pdf('attention.pdf')]);
+    const body = JSON.parse(papersCalls()[0][1].body);
+    expect(body.upload.name).toBe('attention.pdf');
+    expect(atob(body.upload.data)).toBe('%PDF-1.4 hi');
+    expect(postSSE.mock.calls[0][1]).toEqual({ paperId: 'p1', bookId: 'b1' });
+    expect(push).toHaveBeenCalledWith('/lessons/L1');
+  });
+
+  it('shows Opening the paper… while the PDF uploads', async () => {
+    let release!: (r: Response) => void;
+    papersResponse = () => new Promise((res) => { release = res; });
+    await mount();
+    await drop([pdf()]);
+    expect(submit().textContent).toBe('Opening the paper…');
+    await act(async () => { release(new Response(JSON.stringify({ id: 'p1' }), { status: 200 })); });
+    expect(push).toHaveBeenCalledWith('/lessons/L1');
+  });
+
+  it('outlines the box while a file is dragged over it', async () => {
+    await mount();
+    const form = host.querySelector('form.start')!;
+    await act(async () => {
+      const e = new Event('dragover', { bubbles: true, cancelable: true });
+      Object.defineProperty(e, 'dataTransfer', { value: { types: ['Files'] } });
+      form.dispatchEvent(e);
+    });
+    expect(form.classList.contains('dragging')).toBe(true);
+    expect(host.textContent).toContain('Read this paper');
+  });
+
+  it('a typed path posts the path (any mode)', async () => {
+    await mount();
+    await type('/Users/me/paper.pdf');
+    await send();
+    expect(JSON.parse(papersCalls()[0][1].body)).toEqual({ path: '/Users/me/paper.pdf' });
+    expect(postSSE.mock.calls[0][1]).toMatchObject({ paperId: 'p1' });
+  });
+
+  it('a dropped non-PDF shows That isn’t a PDF. and makes no request', async () => {
+    await mount();
+    await drop([pdf('notes.txt')]);
+    expect(host.textContent).toContain('That isn\'t a PDF.');
+    expect(papersCalls()).toHaveLength(0);
+  });
+
+  it('several files: the first PDF is used', async () => {
+    await mount();
+    await drop([pdf('a.txt'), pdf('b.pdf'), pdf('c.pdf')]);
+    expect(JSON.parse(papersCalls()[0][1].body).upload.name).toBe('b.pdf');
+  });
+
+  it('a PDF over 50 MB is refused before reading', async () => {
+    await mount();
+    await drop([pdf('big.pdf', 52_428_801)]);
+    expect(host.textContent).toContain('That PDF is over 50 MB, too large to open.');
+    expect(papersCalls()).toHaveLength(0);
+  });
+
+  it('a server refusal shows where arXiv errors show', async () => {
+    papersResponse = () => jsonRes({ error: 'That isn\'t a PDF.', code: 'bad-ref' }, 400);
+    await mount();
+    await drop([pdf()]);
+    expect(host.querySelector('.banner')!.textContent).toContain('That isn\'t a PDF.');
+    expect(postSSE).not.toHaveBeenCalled();
+    expect(input().disabled).toBe(false);
   });
 });

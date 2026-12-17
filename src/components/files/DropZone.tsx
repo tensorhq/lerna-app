@@ -10,7 +10,7 @@ const FOLDER_NOTE = "Folders can't be dropped: attach one from the folder menu."
 const hasFiles = (e: { dataTransfer: DataTransfer | null }) => Array.from(e.dataTransfer?.types ?? []).includes('Files');
 
 /** A file's bytes as base64 (the data URL without its prefix). */
-function readBase64(file: File): Promise<string> {
+export function readBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => { const url = String(r.result); resolve(url.slice(url.indexOf(',') + 1)); };
