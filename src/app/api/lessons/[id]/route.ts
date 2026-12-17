@@ -23,5 +23,5 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     const block = text == null ? undefined : messageBlocks(text)[c.index];
     return { ...c, currentHash: block ? blockHash(block.code) : null };
   });
-  return Response.json({ lesson, book: repo.getBook(lesson.bookId), paper: repo.lessonPaper(id), repo: repo.lessonRepo(id), busy: lessons.isBusy(id), folders: repo.folderStatus(id), messages: repo.listMessages(id), sideQuestions, sideTurns, cells, view: repo.getView(id) });
+  return Response.json({ lesson, book: repo.getBook(lesson.bookId), paper: repo.lessonPaper(id), repo: repo.lessonRepo(id), busy: lessons.isBusy(id), folders: repo.folderStatus(id), files: repo.listLessonFiles(id), messages: repo.listMessages(id), sideQuestions, sideTurns, cells, view: repo.getView(id) });
 }
