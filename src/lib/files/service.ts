@@ -6,7 +6,9 @@ import type { Repo } from '@/lib/db/repo';
 import type { ClaudeConfig } from '@/lib/health';
 import type { RemoteRun } from '@/lib/claude/remote/helper';
 import type { Folder, LessonFile } from '@/lib/types';
-import { FolderError, MAX_FOLDERS, checkFolders } from '@/lib/folders';
+import { FolderError, MAX_FOLDERS, checkFolders, remotePathArg, tooBroad } from '@/lib/folders';
+import { isSecretPath } from '@/lib/claude/args';
+import { sshRun } from '@/lib/claude/remote/helper';
 import { BusyError } from '@/lib/lesson/service';
 import type { FilesHost } from '@/lib/files/host';
 import { fileKind, safeName, uniqueName } from '@/lib/files/kinds';
@@ -19,6 +21,13 @@ const HEAD_BYTES = 8192;
 
 /** A refusal shown to the reader for one file or path. */
 class FileRefusal extends Error {}
+
+/** Claude's Read denies cover these (SECRET_PATTERNS); a copy under a cleaned name would not be, so none is made. */
+const secretRefusal = (name: string) => new FileRefusal(`Lerna doesn't read secret files like this one: ${name}`);
+/** A bare file name checked as a path, so the `**\/…` patterns match it. */
+const secretName = (name: string) => isSecretPath(`/x/${name}`);
+
+const DIRS_MARK = 'LERNA-DIRS';
 
 /** `a` is `b` or inside it. */
 const within = (a: string, b: string) => a === b || a.startsWith(b.endsWith('/') ? b : `${b}/`);
@@ -74,7 +83,7 @@ export function createFilesService(deps: {
   config: () => ClaudeConfig;
   home?: string;
   isBusy?: (lessonId: string) => boolean;
-  /** For tests: the ssh runner used to check a folder on the server. */
+  /** For tests: the ssh runner used to check folders on the server. */
   remoteRun?: RemoteRun;
 }) {
   const { repo, local } = deps;
@@ -96,14 +105,16 @@ export function createFilesService(deps: {
   /** Checks and stores one file's bytes: Mac copy first, then the run machine's when it is another one. */
   async function store(lessonId: string, rawName: string, bytes: Buffer, sourcePath: string | null): Promise<void> {
     const shown = safeName(rawName) ?? rawName;
+    const base = safeName(rawName);
+    if (secretName(rawName) || (base && secretName(base))) throw secretRefusal(path.posix.basename(rawName) || rawName);
     if (bytes.length > LIMITS.fileBytes) throw new FileRefusal(`Too large (over ${mb(LIMITS.fileBytes)}): ${shown}`);
     const existing = repo.listLessonFiles(lessonId);
     const total = existing.reduce((n, f) => n + f.size, 0);
     if (total + bytes.length > LIMITS.lessonBytes) throw new FileRefusal(`This lesson's files would pass ${mb(LIMITS.lessonBytes)}: ${shown}`);
-    const base = safeName(rawName);
     const kind = base && fileKind(base, bytes.subarray(0, HEAD_BYTES));
     if (!base || !kind) throw new FileRefusal(`Lerna can't read this kind of file: ${shown}`);
     const name = uniqueName(base, new Set(existing.map((f) => f.name.toLowerCase())), { ignoreCase: true });
+    if (secretName(name)) throw secretRefusal(path.posix.basename(rawName) || rawName);
     await local.put(lessonId, name, bytes);
     const sha256 = crypto.createHash('sha256').update(bytes).digest('hex');
     try {
@@ -132,6 +143,7 @@ export function createFilesService(deps: {
     busy();
     const [checked] = await checkFolders([{ path: p, writable: false }], deps.config(), deps.remoteRun);
     busy(); // the check may have taken a while over SSH
+    if (isSecretPath(checked.path)) throw secretRefusal(p);
     const folders = repo.listFolders(lessonId);
     // Already attached, or inside a folder Claude can read now: nothing to add (keep it as it is).
     if (folders.some((f) => f.path === checked.path)) return;
@@ -141,22 +153,27 @@ export function createFilesService(deps: {
     repo.dropSessions(lessonId); // the runs' folder list changed, as with replaceFolders
   }
 
-  // The server's home folder (real path), per machine: the part of a files folder before /.lerna-remote/.
-  const serverHomes = new Map<string, string>();
-  function rememberHome(machine: string, filesDir: string) {
-    const at = filesDir.indexOf('/.lerna-remote/');
-    if (machine !== local.machine && at > 0) serverHomes.set(machine, filesDir.slice(0, at));
-  }
-  async function serverHome(lessonId: string): Promise<string | null> {
-    const run = deps.runHost();
-    if (!serverHomes.has(run.machine)) {
-      try {
-        rememberHome(run.machine, await run.dir(lessonId));
-      } catch (err) {
-        console.error("[files] couldn't find the server's home folder", err);
+  /**
+   * Which of these server paths (absolute or `~/…`) are folders on the server, and the server's home
+   * folder (real path): one ssh command. Null when the server can't be reached.
+   */
+  async function serverFolders(paths: string[]): Promise<{ isDir: boolean[]; home: string } | null> {
+    const cfg = deps.config();
+    if (cfg.transport !== 'ssh') return null;
+    const tests = paths.map((p) => (/[\n\r\0]/.test(p) ? 'echo n' : `if test -d ${remotePathArg(p)}; then echo y; else echo n; fi`));
+    try {
+      // A marker line first: a login banner may print before it.
+      const r = await (deps.remoteRun ?? sshRun)(cfg.host, [`echo ${DIRS_MARK}`, ...tests, 'cd && pwd -P'].join('; '));
+      const lines = r.stdout.split('\n').map((l) => l.replace(/\r$/, '')).filter((l) => l !== '');
+      const out = lines.slice(lines.lastIndexOf(DIRS_MARK) + 1);
+      if (r.code !== 0 || !lines.includes(DIRS_MARK) || out.length !== paths.length + 1 || !out.at(-1)!.startsWith('/')) {
+        throw new Error((r.stderr.trim().split('\n')[0] || `exit ${r.code}`).slice(0, 300));
       }
+      return { isDir: out.slice(0, -1).map((l) => l === 'y'), home: out.at(-1)! };
+    } catch (err) {
+      console.error("[files] couldn't check the pasted paths on the server; not asking about them", err);
+      return null;
     }
-    return serverHomes.get(run.machine) ?? null;
   }
 
   /** The path as written, made absolute for the server: quotes, escapes and file:// undone, `~` kept. */
@@ -182,9 +199,9 @@ export function createFilesService(deps: {
    * upload leftovers), so only the lesson's files are readable there. Names that safeName wouldn't produce
    * are never passed to remove (Lerna didn't write them).
    */
-  async function prune(lessonId: string, run: FilesHost, keep: Set<string>): Promise<void> {
+  async function prune(lessonId: string, run: FilesHost, listing: string[], keep: Set<string>): Promise<void> {
     let temps = false;
-    for (const n of await run.list(lessonId)) {
+    for (const n of listing) {
       if (n.startsWith('.tmp-')) temps = true;
       else if (!keep.has(n) && safeName(n) === n) {
         try { await run.remove(lessonId, n); } catch (err) { console.error(`[files] couldn't remove ${n} on the server`, err); }
@@ -228,6 +245,7 @@ export function createFilesService(deps: {
           try {
             const abs = normalizePath(raw, home());
             const mac = onMac(abs);
+            if (isSecretPath(abs) || (mac && isSecretPath(mac.real))) throw secretRefusal(raw);
             if (mac?.st.isFile()) {
               const bytes = readRegular(mac.real, raw, path.basename(mac.real));
               await store(lessonId, path.basename(mac.real), bytes, mac.real);
@@ -265,47 +283,48 @@ export function createFilesService(deps: {
     },
 
     /**
-     * Paths in `text` the reader should be asked about: they exist on this Mac (or, with SSH, aren't a file
-     * here and may be a server folder) and Lerna can't read them yet (not inside a usable folder, not a
-     * file already added from that path).
+     * Paths in `text` the reader should be asked about: they exist (a file on this Mac; a folder on this Mac,
+     * or with SSH on the server, checked in one ssh command) and Lerna can't read them yet (not inside a
+     * usable folder, not a file already added from that path). Never secret paths, the whole disk, the home
+     * folder or a folder above it (they'd be refused).
      */
     async needsAsking(lessonId: string, text: string): Promise<{ path: string; kind: 'file' | 'folder' }[]> {
       const ssh = deps.config().transport === 'ssh';
-      const found = findPaths(text);
-      // Over SSH, `~/…` is the server's home: compare with the attached folders' real server paths.
-      const srvHome = ssh && found.some((r) => serverForm(r).startsWith('~')) ? await serverHome(lessonId) : null;
-      const onServer = (raw: string) => {
-        const p = serverForm(raw);
-        if (!srvHome || !p.startsWith('~')) return p;
-        return p === '~' ? srvHome : path.posix.join(srvHome, p.slice(2));
-      };
+      const macHome = onMac(home())?.real ?? home();
       const folders = repo.usableFolders(lessonId).map((f) => f.path);
       const sources = new Set(repo.listLessonFiles(lessonId).map((f) => f.sourcePath).filter((p): p is string => !!p));
+      // Per path, in order: the keys to compare with attached folders, or (SSH) the server path to check.
+      const found: { raw: string; kind: 'file' | 'folder'; keys: string[] | null; server?: string }[] = [];
+      for (const raw of findPaths(text)) {
+        const abs = normalizePath(raw, home());
+        if (isSecretPath(abs)) continue;
+        const mac = onMac(abs);
+        if (mac && isSecretPath(mac.real)) continue;
+        if (mac?.st.isFile()) {
+          if (!sources.has(mac.real)) found.push({ raw, kind: 'file', keys: [mac.real, abs] });
+        } else if (ssh) {
+          found.push({ raw, kind: 'folder', keys: null, server: serverForm(raw) });
+        } else if (mac?.st.isDirectory() && !tooBroad(mac.real, macHome)) {
+          found.push({ raw, kind: 'folder', keys: [mac.real, abs] });
+        }
+      }
+      const pending = found.filter((f) => f.server !== undefined);
+      const checked = pending.length ? await serverFolders(pending.map((f) => f.server!)) : null;
+      pending.forEach((f, i) => {
+        if (!checked?.isDir[i]) return;
+        const p = f.server!;
+        // `~/…` is the server's home: compare with the attached folders' real server paths.
+        const at = p === '~' ? checked.home : p.startsWith('~/') ? path.posix.join(checked.home, p.slice(2)) : p;
+        if (!tooBroad(at, checked.home) && !isSecretPath(at)) f.keys = [at];
+      });
       const out: { path: string; kind: 'file' | 'folder' }[] = [];
       const seen = new Set<string>();
-      for (const raw of found) {
-        const abs = normalizePath(raw, home());
-        const mac = onMac(abs);
-        let kind: 'file' | 'folder';
-        let key: string;
-        if (mac?.st.isFile()) {
-          kind = 'file';
-          key = mac.real;
-          if (sources.has(mac.real)) continue;
-        } else if (ssh) {
-          kind = 'folder';
-          key = onServer(raw);
-        } else if (mac?.st.isDirectory()) {
-          kind = 'folder';
-          key = mac.real;
-        } else {
-          continue;
-        }
-        const candidates = ssh ? [key, abs, onServer(raw)] : [key, abs];
-        if (folders.some((f) => candidates.some((c) => within(c, f)))) continue;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        out.push({ path: raw, kind });
+      for (const f of found) {
+        if (!f.keys) continue;
+        if (folders.some((d) => f.keys!.some((c) => within(c, d)))) continue;
+        if (seen.has(f.keys[0])) continue;
+        seen.add(f.keys[0]);
+        out.push({ path: f.raw, kind: f.kind });
       }
       return out;
     },
@@ -323,24 +342,30 @@ export function createFilesService(deps: {
         if (!files.length) return { readDir: null, system: '', sessionsDropped };
         const run = deps.runHost();
         const dir = await run.dir(lessonId);
-        rememberHome(run.machine, dir);
-        if (run.machine !== local.machine) await prune(lessonId, run, new Set(files.map((f) => f.name)));
-        const listed: LessonFile[] = [];
-        for (const f of files) {
-          if (!f.machines.includes(run.machine)) {
-            try {
-              const bytes = fs.readFileSync(path.join(await local.dir(lessonId), f.name));
-              await run.put(lessonId, f.name, bytes);
-              repo.markFileOn(lessonId, f.name, run.machine);
-            } catch (err) {
-              console.error(`[files] couldn't copy ${f.name} for the run`, err);
-              continue;
-            }
-          }
-          listed.push(f);
+        // On the server, its listing decides what is there (it may have been wiped, or the host alias now
+        // points at another machine), not what was recorded.
+        let present: Set<string> | null = null;
+        if (run.machine !== local.machine) {
+          const listing = await run.list(lessonId);
+          await prune(lessonId, run, listing, new Set(files.map((f) => f.name)));
+          present = new Set(listing);
         }
-        if (!listed.length) return { readDir: null, system: '', sessionsDropped };
-        const lines = listed.map((f) => `${path.posix.join(dir, f.name)} (${f.kind}, ${sizeText(f.size)})`);
+        for (const f of files) {
+          if (present ? present.has(f.name) : f.machines.includes(run.machine)) {
+            if (!f.machines.includes(run.machine)) repo.markFileOn(lessonId, f.name, run.machine);
+            continue;
+          }
+          try {
+            const bytes = fs.readFileSync(path.join(await local.dir(lessonId), f.name));
+            await run.put(lessonId, f.name, bytes);
+            repo.markFileOn(lessonId, f.name, run.machine);
+          } catch (err) {
+            // Fail the turn (it can be retried) rather than run without a file the reader added.
+            console.error(`[files] couldn't copy ${f.name} for the run`, err);
+            throw new Error(`Couldn't copy this lesson's files to the server: ${f.name}: ${(err as Error).message}`);
+          }
+        }
+        const lines = files.map((f) => `${path.posix.join(dir, f.name)} (${f.kind}, ${sizeText(f.size)})`);
         return {
           readDir: dir,
           sessionsDropped,

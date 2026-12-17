@@ -45,6 +45,29 @@ function fakeServer(opts: { down?: boolean } = {}) {
   return host;
 }
 
+/**
+ * An ssh runner standing in for the server in needsAsking's one-command folder check: `dirs` are the
+ * server's folders, `/home/u` its home. A login banner prints first.
+ */
+function dirsServer(dirs: string[], srvHome = '/home/u') {
+  const cmds: string[] = [];
+  const unquote = (q: string) => q.slice(1, -1).replace(/'\\''/g, "'");
+  const run: RemoteRun = async (_host, cmd) => {
+    cmds.push(cmd);
+    const out = ['Welcome to box', 'LERNA-DIRS'];
+    for (const m of cmd.matchAll(/test -d ("\$HOME"(?:\/'(?:[^']|'\\'')*')?|'(?:[^']|'\\'')*')/g)) {
+      const arg = m[1];
+      const p = arg.startsWith('"$HOME"') ? (arg === '"$HOME"' ? srvHome : `${srvHome}/${unquote(arg.slice('"$HOME"/'.length))}`) : unquote(arg);
+      out.push(dirs.includes(p) ? 'y' : 'n');
+    }
+    if (cmd.includes('cd && pwd -P')) out.push(srvHome);
+    return { code: 0, stdout: `${out.join('\n')}\n`, stderr: '' };
+  };
+  return { run, cmds };
+}
+const SSH: ClaudeConfig = { transport: 'ssh', host: 'box', installId: 'i' };
+const SECRET = (name: string) => `Lerna doesn't read secret files like this one: ${name}`;
+
 let tmp: string;
 let home: string;
 let prev: string | undefined;
@@ -139,9 +162,17 @@ describe('addUploads', () => {
 
   it('cleans names and refuses one with nothing left', async () => {
     const s = service();
-    const r = await s.addUploads(lessonId, [{ name: '../../.env', data: b64('X=1') }, { name: '...', data: b64('x') }]);
-    expect(r.files.map((f) => f.name)).toEqual(['env']);
+    const r = await s.addUploads(lessonId, [{ name: '../../.notes.md', data: b64('x') }, { name: '...', data: b64('x') }]);
+    expect(r.files.map((f) => f.name)).toEqual(['notes.md']);
     expect(r.errors).toEqual([{ path: '...', error: "Lerna can't read this kind of file: ..." }]);
+  });
+
+  it('refuses secret files (their cleaned copy would escape the Read denies)', async () => {
+    const names = ['.env', '../../.env.local', '.netrc', '.npmrc', '.pgpass', 'aws-credentials.json', 'server.pem', 'id_ed25519.pub', 'prod.tfstate'];
+    const r = await service().addUploads(lessonId, names.map((name) => ({ name, data: b64('K=1') })));
+    expect(r.errors).toEqual(names.map((n) => ({ path: n, error: SECRET(path.posix.basename(n)) })));
+    expect(r.files).toEqual([]);
+    expect(fs.existsSync(filesDir()) ? fs.readdirSync(filesDir()) : []).toEqual([]);
   });
 
   it('also copies to the server when Claude runs there; a server that is down is left for prepare', async () => {
@@ -211,6 +242,27 @@ describe('allow', () => {
     expect(repo.listFolders(lessonId)).toEqual([]);
   });
 
+  it('refuses secret files and folders, by the path as written and by its real path', async () => {
+    write('.netrc', 'machine x password y');
+    write('.ssh/config', 'Host x');
+    write('proj/.git/config', '[remote]');
+    write('proj/.env', 'K=1');
+    fs.symlinkSync(path.join(home, '.netrc'), path.join(home, 'innocent.txt'));
+    const paths = ['~/.netrc', '~/.ssh/config', '~/.ssh', '~/proj/.git/config', '~/proj/.env', '~/innocent.txt'];
+    const r = await service().allow(lessonId, paths);
+    expect(r.errors).toEqual(paths.map((p) => ({ path: p, error: SECRET(p) })));
+    expect(r.files).toEqual([]);
+    expect(r.folders).toEqual([]);
+  });
+
+  it('with SSH, refuses a secret folder, and one whose real path on the server is secret', async () => {
+    const run: RemoteRun = async () => ({ code: 0, stdout: '/home/u/.ssh\n/home/u\n', stderr: '' });
+    const s = service({ runHost: fakeServer(), config: SSH, remoteRun: run });
+    const r = await s.allow(lessonId, ['~/.aws', '~/keys']);
+    expect(r.errors).toEqual([{ path: '~/.aws', error: SECRET('~/.aws') }, { path: '~/keys', error: SECRET('~/keys') }]);
+    expect(repo.listFolders(lessonId)).toEqual([]);
+  });
+
   it('with SSH, a path that is not a file on this Mac is checked as a folder on the server, keeping ~', async () => {
     const cmds: string[] = [];
     const run: RemoteRun = async (_host, cmd) => {
@@ -252,17 +304,58 @@ describe('needsAsking', () => {
     expect(await s.needsAsking(lessonId, '~/proj/a.py ~/proj ~/b.txt ~/c.txt')).toEqual([{ path: '~/c.txt', kind: 'file' }]);
   });
 
-  it('with SSH, asks about a path missing on this Mac as a possible server folder', async () => {
+  it('never asks about secret paths, the home folder or a folder above it', async () => {
+    write('.netrc', 'x');
+    write('.ssh/config', 'x');
+    write('proj/.env', 'x');
+    write('ok.txt', 'x');
+    fs.symlinkSync(path.join(home, '.netrc'), path.join(home, 'innocent.txt'));
+    const text = `~/.netrc ~/.ssh ~/.ssh/config ~/proj/.env ~/innocent.txt ${home} ${path.dirname(home)} file:/// ~/ok.txt`;
+    expect(await service().needsAsking(lessonId, text)).toEqual([{ path: '~/ok.txt', kind: 'file' }]);
+  });
+
+  it('with SSH, asks about the server folders that exist, checked in one ssh command', async () => {
     write('a.txt', 'a');
     repo.setSetting('claude_transport', 'ssh');
     repo.setSetting('ssh_host', 'box');
     repo.setSetting('install_id', 'i');
     repo.addFolder(lessonId, '/srv/data', false);
-    const s = service({ runHost: fakeServer(), config: { transport: 'ssh', host: 'box', installId: 'i' } });
-    expect(await s.needsAsking(lessonId, '~/a.txt /srv/code/x /srv/data/y.csv')).toEqual([
+    const srv = dirsServer(['/srv/code/x', '/srv/data/y', "/srv/it's here"]);
+    const s = service({ runHost: fakeServer(), config: SSH, remoteRun: srv.run });
+    const text = `~/a.txt /srv/code/x /api/v1/users /srv/data/y "/srv/it's here" ~/.ssh`;
+    expect(await s.needsAsking(lessonId, text)).toEqual([
       { path: '~/a.txt', kind: 'file' },
       { path: '/srv/code/x', kind: 'folder' },
+      { path: `"/srv/it's here"`, kind: 'folder' },
     ]);
+    expect(srv.cmds).toHaveLength(1);
+    expect(srv.cmds[0]).toContain("test -d '/api/v1/users'");
+    expect(srv.cmds[0]).toContain(`test -d '/srv/it'\\''s here'`);
+    expect(srv.cmds[0]).not.toContain('.ssh');
+  });
+
+  it('with SSH, never asks about the server home or a folder above it', async () => {
+    const srv = dirsServer(['/home/u', '/home', '/home/u/proj']);
+    const s = service({ runHost: fakeServer(), config: SSH, remoteRun: srv.run });
+    expect(await s.needsAsking(lessonId, '/home/u /home/x /home/u/proj')).toEqual([{ path: '/home/u/proj', kind: 'folder' }]);
+  });
+
+  it('with SSH and the server unreachable, asks only about files on this Mac (and logs)', async () => {
+    write('a.txt', 'a');
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const down: RemoteRun = async () => ({ code: 255, stdout: '', stderr: 'ssh: connect to host box: Connection refused' });
+    const s = service({ runHost: fakeServer(), config: SSH, remoteRun: down });
+    expect(await s.needsAsking(lessonId, '~/a.txt /srv/code/x')).toEqual([{ path: '~/a.txt', kind: 'file' }]);
+    expect(err).toHaveBeenCalled();
+    const thrown: RemoteRun = async () => { throw new Error('spawn ssh ENOENT'); };
+    expect(await service({ runHost: fakeServer(), config: SSH, remoteRun: thrown }).needsAsking(lessonId, '/srv/code/x')).toEqual([]);
+  });
+
+  it('makes no ssh call when nothing needs checking on the server', async () => {
+    write('a.txt', 'a');
+    const srv = dirsServer([]);
+    expect(await service({ runHost: fakeServer(), config: SSH, remoteRun: srv.run }).needsAsking(lessonId, 'see ~/a.txt')).toEqual([{ path: '~/a.txt', kind: 'file' }]);
+    expect(srv.cmds).toEqual([]);
   });
 });
 
@@ -277,9 +370,11 @@ describe('with SSH and a folder attached in the server home', () => {
     return server;
   };
 
-  it('does not ask about ~/ paths inside it (the server home comes from the files folder)', async () => {
-    const s = service({ runHost: sshSetup(), config: { transport: 'ssh', host: 'box', installId: 'i' } });
+  it('does not ask about ~/ paths inside it (the server home comes from the folder check)', async () => {
+    const srv = dirsServer(['/home/u/proj/x', '/home/u/proj', '/home/u/other']);
+    const s = service({ runHost: sshSetup(), config: SSH, remoteRun: srv.run });
     expect(await s.needsAsking(lessonId, '~/proj/x and ~/proj and ~/other')).toEqual([{ path: '~/other', kind: 'folder' }]);
+    expect(srv.cmds).toHaveLength(1);
   });
 
   it('does not attach a folder inside it again', async () => {
@@ -360,6 +455,37 @@ describe('prepare', () => {
     expect([...server.store.keys()].sort()).toEqual([`${lessonId}/a.txt`, `${lessonId}/bad\nname`]);
     expect(out.system).toContain(`/srv/files/${lessonId}/a.txt`);
     expect(out.system).not.toContain('b.txt');
+  });
+
+  it("copies again files the server's listing lacks, even when recorded as there (wiped, or another host)", async () => {
+    const server = fakeServer();
+    const s = service({ runHost: server });
+    await s.addUploads(lessonId, [{ name: 'a.txt', data: b64('a') }, { name: 'b.txt', data: b64('b') }]);
+    expect(repo.listLessonFiles(lessonId).map((f) => f.machines)).toEqual([['local', 'ssh:box'], ['local', 'ssh:box']]);
+    server.store.clear(); // ~/.lerna-remote wiped
+    server.puts.length = 0;
+    const out = await s.prepare(lessonId);
+    expect(server.puts).toEqual(['a.txt', 'b.txt']);
+    expect(server.store.get(`${lessonId}/b.txt`)?.toString()).toBe('b');
+    expect(out.system).toContain(`/srv/files/${lessonId}/a.txt`);
+    expect(out.system).toContain(`/srv/files/${lessonId}/b.txt`);
+    // A copy that is there but wasn't recorded is marked, not sent again.
+    const other = fakeServer();
+    other.machine = 'ssh:other';
+    other.store.set(`${lessonId}/a.txt`, Buffer.from('a'));
+    await service({ runHost: other }).prepare(lessonId);
+    expect(other.puts).toEqual(['b.txt']);
+    expect(repo.listLessonFiles(lessonId).map((f) => f.machines)).toEqual([['local', 'ssh:box', 'ssh:other'], ['local', 'ssh:box', 'ssh:other']]);
+  });
+
+  it("fails with a clear error when a file can't be copied to the server, rather than running without it", async () => {
+    await service().addUploads(lessonId, [{ name: 'a.txt', data: b64('a') }]);
+    const server = fakeServer();
+    server.put = async () => { throw new Error('No space left on device'); };
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await expect(service({ runHost: server }).prepare(lessonId))
+      .rejects.toThrow("Couldn't copy this lesson's files to the server: a.txt: No space left on device");
+    expect(repo.listLessonFiles(lessonId)[0].machines).toEqual(['local']);
   });
 
   it('leaves the Mac folder alone for local runs', async () => {

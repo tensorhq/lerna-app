@@ -86,6 +86,16 @@ export function checkLocalFolder(p: string, home: string = os.homedir()): string
 function safeReal(p: string): string { try { return fs.realpathSync(p); } catch { return path.resolve(p); } }
 
 /**
+ * A server path (absolute, `~` or `~/…`) as one shell word: `~/…` is the server's home, which its shell
+ * expands from "$HOME"; the rest stays quoted.
+ */
+export function remotePathArg(p: string): string {
+  if (p !== '~' && !p.startsWith('~/')) return shellQuote(p);
+  const rest = p.slice(2);
+  return rest ? `"$HOME"/${shellQuote(rest)}` : '"$HOME"';
+}
+
+/**
  * Checks one path on the SSH host with `test -d`, and returns its real path there (`pwd -P`). The path is
  * shell-quoted, never interpolated. A login banner may print first, so the last two lines are read.
  */
@@ -93,9 +103,7 @@ export async function checkRemoteFolder(host: string, p: string, run: RemoteRun 
   const tilde = p === '~' || p.startsWith('~/');
   if (!p || !(p.startsWith('/') || tilde)) throw new FolderError(`Use a full path, starting with / or ~/: ${p || '(empty)'}`);
   if (/[\n\r\0]/.test(p)) throw new FolderError(`No such folder on the server: ${p}`);
-  // ~/… is the server's home: its shell expands "$HOME", the rest stays quoted.
-  const rest = p.slice(2);
-  const q = !tilde ? shellQuote(p) : rest ? `"$HOME"/${shellQuote(rest)}` : '"$HOME"';
+  const q = remotePathArg(p);
   let r: Awaited<ReturnType<RemoteRun>>;
   try {
     r = await run(host, `if test -d ${q}; then cd -P -- ${q} && pwd -P && cd && pwd -P; else echo LERNA-NO-DIR; fi`);
