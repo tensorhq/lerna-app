@@ -15,7 +15,7 @@ import type { Paper } from '@/lib/types';
 const g = globalThis as unknown as { __lerna?: unknown };
 const pdfBytes = fs.readFileSync(path.join(__dirname, '../fixtures/paper/tiny.pdf'));
 const paper: Paper = { id: '1706.03762v1', arxivId: '1706.03762', version: 1, title: 'T', authors: ['A'], published: '2017-06-12',
-  abstract: 'abs', url: 'https://arxiv.org/abs/1706.03762v1', hasSource: false, pages: 2, fetchedAt: 5 };
+  abstract: 'abs', url: 'https://arxiv.org/abs/1706.03762v1', hasSource: false, pages: 2, fetchedAt: 5 , origin: 'arxiv', fileName: null};
 const ctx = (pid: string) => ({ params: Promise.resolve({ pid }) });
 const post = (body: unknown) =>
   new Request('http://127.0.0.1:3000/api/papers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });

@@ -10,7 +10,7 @@ import { GET as getLesson } from '@/app/api/lessons/[id]/route';
 const g = globalThis as unknown as { __lerna?: unknown };
 afterEach(() => { delete g.__lerna; });
 const post = (body: unknown) => POST(new Request('http://127.0.0.1:3000/api/lessons', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }));
-const paper = { id: '1706.03762v7', arxivId: '1706.03762', version: 7, title: 'T', authors: ['A'], published: '2017-06-12', abstract: 'a', url: 'u', hasSource: true, pages: 1, fetchedAt: 1 };
+const paper = { id: '1706.03762v7', arxivId: '1706.03762', version: 7, title: 'T', authors: ['A'], published: '2017-06-12', abstract: 'a', url: 'u', hasSource: true, pages: 1, fetchedAt: 1 , origin: 'arxiv' as const, fileName: null};
 
 function setup() {
   const repo = createRepo(openDb(':memory:'));

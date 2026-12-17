@@ -257,7 +257,7 @@ describe('who gets the folders', () => {
 describe('migration v4', () => {
   it('adds lesson_folders and changed_files columns', () => {
     const db = openDb(':memory:');
-    expect(db.pragma('user_version', { simple: true })).toBe(9);
+    expect(db.pragma('user_version', { simple: true })).toBe(10);
     const cols = (t: string) => (db.prepare(`PRAGMA table_info(${t})`).all() as { name: string }[]).map((c) => c.name);
     expect(cols('lesson_folders')).toEqual(['lesson_id', 'path', 'writable', 'added_at', 'machine', 'locked']);
     expect(cols('messages')).toContain('changed_files');

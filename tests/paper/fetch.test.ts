@@ -124,7 +124,7 @@ describe('createPaperFetcher', () => {
 
   it('returns the newest stored version for a bare id while offline', async () => {
     const stored = { id: '1706.03762v2', arxivId: '1706.03762', version: 2, title: 'T', authors: [], published: '2017-06-12',
-      abstract: '', url: 'https://arxiv.org/abs/1706.03762v2', hasSource: false, pages: 3, fetchedAt: 1 };
+      abstract: '', url: 'https://arxiv.org/abs/1706.03762v2', hasSource: false, pages: 3, fetchedAt: 1 , origin: 'arxiv' as const, fileName: null};
     repo.putPaper(stored);
     const { f } = fake({ atom: new TypeError('fetch failed') });
     expect(await createPaperFetcher({ repo, fetch: f }).get('1706.03762')).toEqual(stored);
@@ -134,7 +134,7 @@ describe('createPaperFetcher', () => {
 
   it('falls back to the newest stored version when arXiv fails (not just offline)', async () => {
     const stored = { id: '1706.03762v2', arxivId: '1706.03762', version: 2, title: 'T', authors: [], published: '2017-06-12',
-      abstract: '', url: 'https://arxiv.org/abs/1706.03762v2', hasSource: false, pages: 3, fetchedAt: 1 };
+      abstract: '', url: 'https://arxiv.org/abs/1706.03762v2', hasSource: false, pages: 3, fetchedAt: 1 , origin: 'arxiv' as const, fileName: null};
     repo.putPaper(stored);
     const { f } = fake({ atom: new Response('x', { status: 503 }) });
     expect(await createPaperFetcher({ repo, fetch: f }).get('1706.03762')).toEqual(stored);

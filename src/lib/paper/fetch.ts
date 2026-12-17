@@ -124,7 +124,7 @@ export function createPaperFetcher(deps: Deps): { get(ref: string): Promise<Pape
     } catch {
       throw new PaperError('failed', MSG.failed);
     }
-    const paper: Paper = { ...m, hasSource: source !== null, pages: pages.length, fetchedAt: Date.now() };
+    const paper: Paper = { ...m, hasSource: source !== null, pages: pages.length, fetchedAt: Date.now(), origin: 'arxiv', fileName: null };
     repo.putPaper(paper);
     return paper;
   }

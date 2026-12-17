@@ -6,7 +6,7 @@ import { isPaperAnchor, type Paper } from '@/lib/types';
 const paper = (over: Partial<Paper> = {}): Paper => ({
   id: '1706.03762v7', arxivId: '1706.03762', version: 7, title: 'Attention Is All You Need',
   authors: ['A. Vaswani', 'N. Shazeer'], published: '2017-06-12', abstract: 'abs', url: 'https://arxiv.org/abs/1706.03762v7',
-  hasSource: true, pages: 15, fetchedAt: 123, ...over,
+  hasSource: true, pages: 15, fetchedAt: 123, origin: 'arxiv', fileName: null, ...over,
 });
 const setup = () => { const db = openDb(':memory:'); return { db, repo: createRepo(db) }; };
 

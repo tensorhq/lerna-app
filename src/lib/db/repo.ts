@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { machineOf, type Db } from './db';
 import type { CellRef, CellStatus, CodeCell, Install, LessonPackage, RunOutput } from '../run/types';
-import type { Anchor, Book, ChapterExtras, Folder, Lesson, LessonView, Message, Note, OutlineStep, Paper, Repo as RepoRow, Segment, SideQuestion, SideTurn } from '../types';
+import type { Anchor, Book, ChapterExtras, Folder, Lesson, LessonFile, LessonView, Message, Note, OutlineStep, Paper, Repo as RepoRow, Segment, SideQuestion, SideTurn } from '../types';
 
 type Row = Record<string, any>;
 
@@ -34,7 +34,12 @@ const filesJson = (f?: string[] | null) => (f && f.length ? JSON.stringify(f) : 
 const paperOf = (r: Row): Paper => ({
   id: r.id, arxivId: r.arxiv_id, version: r.version, title: r.title, authors: JSON.parse(r.authors) as string[],
   published: r.published, abstract: r.abstract, url: r.url, hasSource: r.has_source === 1, pages: r.pages,
-  fetchedAt: r.fetched_at,
+  fetchedAt: r.fetched_at, origin: r.origin === 'file' ? 'file' : 'arxiv', fileName: r.file_name ?? null,
+});
+
+const lessonFileOf = (r: Row): LessonFile => ({
+  name: r.name, size: r.size, kind: r.kind, sha256: r.sha256, sourcePath: r.source_path ?? null, addedAt: r.added_at,
+  machines: JSON.parse(r.machines) as string[],
 });
 
 const repoOf = (r: Row): RepoRow => ({
@@ -371,13 +376,14 @@ export function createRepo(db: Db) {
           v.paperPage !== undefined ? 1 : 0, v.paperOffset !== undefined ? 1 : 0, v.repoPath !== undefined ? 1 : 0, v.repoLine !== undefined ? 1 : 0);
     },
     putPaper(p: Paper): void {
-      db.prepare(`INSERT INTO papers (id, arxiv_id, version, title, authors, published, abstract, url, has_source, pages, fetched_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      db.prepare(`INSERT INTO papers (id, arxiv_id, version, title, authors, published, abstract, url, has_source, pages, fetched_at, origin, file_name)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET arxiv_id = excluded.arxiv_id, version = excluded.version, title = excluded.title,
           authors = excluded.authors, published = excluded.published, abstract = excluded.abstract, url = excluded.url,
-          has_source = excluded.has_source, pages = excluded.pages, fetched_at = excluded.fetched_at`)
+          has_source = excluded.has_source, pages = excluded.pages, fetched_at = excluded.fetched_at,
+          origin = excluded.origin, file_name = excluded.file_name`)
         .run(p.id, p.arxivId, p.version, p.title, JSON.stringify(p.authors), p.published, p.abstract, p.url,
-          p.hasSource ? 1 : 0, p.pages, p.fetchedAt);
+          p.hasSource ? 1 : 0, p.pages, p.fetchedAt, p.origin, p.fileName);
     },
     getPaper(id: string): Paper | null {
       const r = db.prepare('SELECT * FROM papers WHERE id = ?').get(id) as Row | undefined;
@@ -394,6 +400,42 @@ export function createRepo(db: Db) {
     lessonPaper(lessonId: string): Paper | null {
       const r = db.prepare('SELECT p.* FROM papers p JOIN lesson_papers lp ON lp.paper_id = p.id WHERE lp.lesson_id = ?').get(lessonId) as Row | undefined;
       return r ? paperOf(r) : null;
+    },
+    addLessonFile(lessonId: string, f: Omit<LessonFile, 'addedAt'>): LessonFile {
+      const addedAt = now();
+      db.transaction(() => {
+        db.prepare(`INSERT INTO lesson_files (lesson_id, name, size, kind, sha256, source_path, added_at, machines)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+          .run(lessonId, f.name, f.size, f.kind, f.sha256, f.sourcePath, addedAt, JSON.stringify(f.machines));
+        db.prepare("INSERT INTO lesson_file_notes (lesson_id, action, name) VALUES (?, 'added', ?)").run(lessonId, f.name);
+      })();
+      return { ...f, addedAt };
+    },
+    listLessonFiles(lessonId: string): LessonFile[] {
+      return (db.prepare('SELECT * FROM lesson_files WHERE lesson_id = ? ORDER BY added_at, rowid').all(lessonId) as Row[]).map(lessonFileOf);
+    },
+    /** Deletes the file. Its unsent `added` note is dropped; otherwise a `removed` note is queued. */
+    removeLessonFile(lessonId: string, name: string): boolean {
+      return db.transaction(() => {
+        if (db.prepare('DELETE FROM lesson_files WHERE lesson_id = ? AND name = ?').run(lessonId, name).changes === 0) return false;
+        const unsent = db.prepare("DELETE FROM lesson_file_notes WHERE lesson_id = ? AND name = ? AND action = 'added'").run(lessonId, name);
+        if (unsent.changes === 0) db.prepare("INSERT INTO lesson_file_notes (lesson_id, action, name) VALUES (?, 'removed', ?)").run(lessonId, name);
+        return true;
+      })();
+    },
+    markFileOn(lessonId: string, name: string, machine: string): void {
+      const r = db.prepare('SELECT machines FROM lesson_files WHERE lesson_id = ? AND name = ?').get(lessonId, name) as Row | undefined;
+      if (!r) return;
+      const machines = JSON.parse(r.machines) as string[];
+      if (machines.includes(machine)) return;
+      db.prepare('UPDATE lesson_files SET machines = ? WHERE lesson_id = ? AND name = ?').run(JSON.stringify([...machines, machine]), lessonId, name);
+    },
+    fileNotes(lessonId: string): { seq: number; action: 'added' | 'removed'; name: string }[] {
+      return db.prepare('SELECT seq, action, name FROM lesson_file_notes WHERE lesson_id = ? ORDER BY seq').all(lessonId) as
+        { seq: number; action: 'added' | 'removed'; name: string }[];
+    },
+    clearFileNotes(lessonId: string, upToSeq: number): void {
+      db.prepare('DELETE FROM lesson_file_notes WHERE lesson_id = ? AND seq <= ?').run(lessonId, upToSeq);
     },
     putRepo(r: RepoRow): void {
       db.prepare(`INSERT INTO repos (id, machine, owner, name, ref, sha, subpath, dir, description, language, default_branch, size_kb, url, cloned_at)

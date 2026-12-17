@@ -371,7 +371,7 @@ describe('side service', () => {
 });
 
 describe('side questions on a paper', () => {
-  const paper = { id: 'pp', arxivId: '1', version: 1, title: 'P', authors: [], published: '', abstract: '', url: '', hasSource: false, pages: 2, fetchedAt: 1 };
+  const paper = { id: 'pp', arxivId: '1', version: 1, title: 'P', authors: [], published: '', abstract: '', url: '', hasSource: false, pages: 2, fetchedAt: 1 , origin: 'arxiv' as const, fileName: null};
   const text = { source: null, pages: ['1 Introduction\nWe replace the softmax with a thing.\n', 'more'] };
   const pa = { kind: 'paper' as const, paperId: 'pp', page: 1, exact: 'We replace the softmax', prefix: '', suffix: '' };
   function psetup(paperText: (id: string) => typeof text | null = () => text, currentStep = 1) {

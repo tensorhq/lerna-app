@@ -195,6 +195,21 @@ CREATE TABLE IF NOT EXISTS lesson_repos (lesson_id TEXT PRIMARY KEY REFERENCES l
   addColumn('lesson_views', 'repo_line', 'INTEGER');
 }
 
+function migrateV10(db: Db) {
+  db.exec(`
+CREATE TABLE IF NOT EXISTS lesson_files (lesson_id TEXT NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
+  name TEXT NOT NULL, size INTEGER NOT NULL, kind TEXT NOT NULL, sha256 TEXT NOT NULL, source_path TEXT,
+  added_at INTEGER NOT NULL, machines TEXT NOT NULL DEFAULT '[]', PRIMARY KEY (lesson_id, name));
+CREATE TABLE IF NOT EXISTS lesson_file_notes (lesson_id TEXT NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
+  seq INTEGER PRIMARY KEY AUTOINCREMENT, action TEXT NOT NULL, name TEXT NOT NULL);`);
+  const addColumn = (table: string, column: string, ddl: string) => {
+    const has = (db.prepare(`SELECT 1 FROM pragma_table_info('${table}') WHERE name = ?`).get(column));
+    if (!has) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);
+  };
+  addColumn('papers', 'origin', "TEXT NOT NULL DEFAULT 'arxiv'");
+  addColumn('papers', 'file_name', 'TEXT');
+}
+
 function migrateV7(db: Db) {
   db.exec(`
 CREATE TABLE IF NOT EXISTS lesson_views (
@@ -254,6 +269,7 @@ const MIGRATIONS: ((db: Db) => void)[] = [
   migrateV7,
   migrateV8,
   migrateV9,
+  migrateV10,
 ];
 
 function migrate(db: Db) {

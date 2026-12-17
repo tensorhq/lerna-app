@@ -4,7 +4,7 @@ import { parseOutline } from '@/lib/teacher/outline';
 import type { Paper } from '@/lib/types';
 
 const paper: Paper = { id: '1706.03762v7', arxivId: '1706.03762', version: 7, title: 'Attention Is All You Need',
-  authors: ['Ashish Vaswani', 'Noam Shazeer'], published: '2017-06-12', abstract: 'a', url: 'u', hasSource: true, pages: 2, fetchedAt: 1 };
+  authors: ['Ashish Vaswani', 'Noam Shazeer'], published: '2017-06-12', abstract: 'a', url: 'u', hasSource: true, pages: 2, fetchedAt: 1 , origin: 'arxiv', fileName: null};
 
 describe('paper prompts', () => {
   it('paperBlock with LaTeX source', () => {

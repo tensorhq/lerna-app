@@ -231,7 +231,7 @@ describe('firstMessageOfStep', () => {
 
 describe('notes service: paper lessons', () => {
   const PAPER = { id: '1706.03762v7', arxivId: '1706.03762', version: 7, title: 'Attention', authors: ['A B'], published: '2017-06-12',
-    abstract: '', url: 'https://arxiv.org/abs/1706.03762v7', hasSource: false, pages: 3, fetchedAt: 1 };
+    abstract: '', url: 'https://arxiv.org/abs/1706.03762v7', hasSource: false, pages: 3, fetchedAt: 1 , origin: 'arxiv' as const, fileName: null};
   const withGlance = (o: RunOpts, n: number): ClaudeEvent[] => [{ type: 'done', sessionId: 'N',
     text: isExtras(o) ? `<glance>**Problem:** p</glance>${EXTRAS_OUT}` : `Notes ${n}` }];
 

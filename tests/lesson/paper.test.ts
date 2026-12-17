@@ -9,7 +9,7 @@ import { PAPER_SYSTEM, TEACHER_SYSTEM, paperOutlineAgainPrompt, paperStartPrompt
 import type { Paper } from '@/lib/types';
 
 const paper: Paper = { id: '1706.03762v7', arxivId: '1706.03762', version: 7, title: 'Attention Is All You Need',
-  authors: ['A B'], published: '2017-06-12', abstract: 'a', url: 'u', hasSource: true, pages: 2, fetchedAt: 1 };
+  authors: ['A B'], published: '2017-06-12', abstract: 'a', url: 'u', hasSource: true, pages: 2, fetchedAt: 1 , origin: 'arxiv', fileName: null};
 const text = { source: 'SRC', pages: ['p'] };
 const done = (t: string): ClaudeEvent[] => [{ type: 'session', sessionId: 's1' }, { type: 'text', delta: t }, { type: 'done', sessionId: 's1', text: t }];
 const collect = async (it: AsyncIterable<ClaudeEvent>) => { for await (const _ of it) void _; };

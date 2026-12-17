@@ -1,3 +1,4 @@
+import type { FileKind } from './files/kinds';
 /** `id` is stable across plan edits (notes are keyed on it); the step number is its position. */
 export type OutlineStep = { id: string; title: string; done: boolean };
 /** A span of a teacher message (offsets into `Message.content`) that belongs to one outline step. */
@@ -24,7 +25,12 @@ export const isMessageAnchor = (a: Anchor): a is MessageAnchor => 'messageId' in
 export const isPaperAnchor = (a: Anchor): a is PaperAnchor => 'kind' in a && a.kind === 'paper';
 export type PaperMeta = { id: string; arxivId: string; version: number; title: string; authors: string[];
   published: string; abstract: string; url: string };
-export type Paper = PaperMeta & { hasSource: boolean; pages: number; fetchedAt: number };
+/** `origin: 'file'` papers come from a local PDF: arxivId '' and version 0. */
+export type Paper = PaperMeta & { hasSource: boolean; pages: number; fetchedAt: number;
+  origin: 'arxiv' | 'file'; fileName: string | null };
+/** A file a reader added to a lesson. `machines` lists where a copy is placed. */
+export type LessonFile = { name: string; size: number; kind: FileKind; sha256: string; sourcePath: string | null;
+  addedAt: number; machines: string[] };
 export type PinState = 'open' | 'collapsed' | 'closed';
 export type Delivery = 'none' | 'question_only' | 'gist';
 export type SideQuestion = { id: string; lessonId: string; anchor: Anchor; question: string;

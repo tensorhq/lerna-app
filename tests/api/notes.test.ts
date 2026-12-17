@@ -56,7 +56,7 @@ describe('GET /api/lessons/[id]/notes', () => {
     const l = repo.createLesson('Paper');
     const plain = repo.createLesson('Plain');
     repo.putPaper({ id: '1706.03762v7', arxivId: '1706.03762', version: 7, title: 'Attention Is All You Need.', authors: ['Ashish Vaswani', 'Noam Shazeer'],
-      published: '2017-06-12', abstract: '', url: 'https://arxiv.org/abs/1706.03762v7', hasSource: false, pages: 3, fetchedAt: 1 });
+      published: '2017-06-12', abstract: '', url: 'https://arxiv.org/abs/1706.03762v7', hasSource: false, pages: 3, fetchedAt: 1 , origin: 'arxiv', fileName: null});
     repo.setLessonPaper(l.id, '1706.03762v7');
     const requested: string[] = [];
     let stale = true;

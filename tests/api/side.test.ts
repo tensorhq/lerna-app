@@ -13,7 +13,7 @@ afterEach(() => { delete g.__lerna; });
 const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
 const req = (body: unknown) =>
   new Request('http://127.0.0.1:3000/x', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-const paper = { id: 'pp', arxivId: '1', version: 1, title: 'P', authors: [], published: '', abstract: '', url: '', hasSource: false, pages: 3, fetchedAt: 1 };
+const paper = { id: 'pp', arxivId: '1', version: 1, title: 'P', authors: [], published: '', abstract: '', url: '', hasSource: false, pages: 3, fetchedAt: 1 , origin: 'arxiv' as const, fileName: null};
 const pa = { kind: 'paper', paperId: 'pp', page: 2, exact: 'softmax', prefix: 'a ', suffix: ' b' };
 
 function setup(withPaper = true) {

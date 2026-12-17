@@ -83,7 +83,7 @@ describe('repos repo', () => {
     expect(cols('repos')).toContain('size_kb');
     expect(cols('lesson_repos')).toContain('repo_id');
     expect(createRepo(db).listFolders(l.id)).toEqual([{ path: '/x', writable: false }]);
-    expect(new Database(file, { readonly: true }).pragma('user_version', { simple: true })).toBe(9);
+    expect(new Database(file, { readonly: true }).pragma('user_version', { simple: true })).toBe(10);
   });
 
   it('isCodeAnchor tells code anchors from the others', () => {
