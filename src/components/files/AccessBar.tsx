@@ -65,8 +65,11 @@ type Held = { token: number; text: string; ask: AskPath[]; phase: 'checking' | '
  */
 export function useAccessAsk(lessonId: string, L: LessonState) {
   const { checkPaths, sendTurn, addFiles, deniedPaths, dismissDenied } = L;
-  const [draft] = useState(() => heldDrafts.get(lessonId) ?? '');
-  useEffect(() => { heldDrafts.delete(lessonId); }, [lessonId]);
+  // The composer takes the draft when it mounts, which is once the lesson has loaded (before that the page
+  // may render another layout's hook): it is let go only then, not on this hook's own mount.
+  const draft = heldDrafts.get(lessonId) ?? '';
+  const loaded = !!L.data;
+  useEffect(() => { if (loaded) heldDrafts.delete(lessonId); }, [lessonId, loaded]);
 
   const [held, setHeldState] = useState<Held | null>(null);
   const heldRef = useRef<Held | null>(null);
