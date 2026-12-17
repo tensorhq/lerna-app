@@ -42,3 +42,14 @@ export async function* collectChanges(source: AsyncIterable<ClaudeEvent>, into: 
     yield e;
   }
 }
+
+/**
+ * Passes `source` through, minus its `denied` events: their paths go into `into` (in order, repeats
+ * kept), which a lesson turn filters and puts on its final event.
+ */
+export async function* collectDenied(source: AsyncIterable<ClaudeEvent>, into: string[]): AsyncIterable<ClaudeEvent> {
+  for await (const e of source) {
+    if (e.type === 'denied') { into.push(...e.paths); continue; }
+    yield e;
+  }
+}

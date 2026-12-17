@@ -70,3 +70,29 @@ describe('parseLine: real Write stream (tests/fixtures/stream-edit.jsonl, captur
     expect(lines.flatMap((l) => parseLine(l))).toEqual([]);
   });
 });
+
+describe('permission denials', () => {
+  // The shape the real CLI printed (tests/claude/denials.real.test.ts, 2026-12-16).
+  const denials = [
+    { tool_name: 'Read', tool_use_id: 'toolu_1', tool_input: { file_path: '/x/outside/outside.txt' } },
+    { tool_name: 'Grep', tool_use_id: 'toolu_2', tool_input: { pattern: 'TOKEN', path: '/x/outside' } },
+    { tool_name: 'Glob', tool_use_id: 'toolu_3', tool_input: { pattern: '*.py', path: '/x/glob' } },
+    { tool_name: 'Glob', tool_use_id: 'toolu_4', tool_input: { pattern: '/x/**/*.py' } },
+    { tool_name: 'Edit', tool_use_id: 'toolu_5', tool_input: { file_path: '/x/edit.txt' } },
+    { tool_name: 'WebFetch', tool_use_id: 'toolu_6', tool_input: { url: 'https://example.com' } },
+  ];
+  const line = (extra: object) => JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: 'ok', session_id: SID, ...extra });
+
+  it('result with permission_denials → denied (Read/Grep/Glob paths) before done', () =>
+    expect(parseLine(line({ permission_denials: denials }))).toEqual([
+      { type: 'denied', paths: ['/x/outside/outside.txt', '/x/outside', '/x/glob'] },
+      { type: 'done', sessionId: SID, text: 'ok' },
+    ]));
+  it('empty or only other tools → just done', () => {
+    expect(parseLine(line({ permission_denials: [] }))).toEqual([{ type: 'done', sessionId: SID, text: 'ok' }]);
+    expect(parseLine(line({ permission_denials: denials.slice(4) }))).toEqual([{ type: 'done', sessionId: SID, text: 'ok' }]);
+    expect(parseLine(line({ permission_denials: 'junk' }))).toEqual([{ type: 'done', sessionId: SID, text: 'ok' }]);
+  });
+  it('an error result reports no denials (a missing session must still be seen first)', () =>
+    expect(parseLine(line({ is_error: true, result: 'boom', permission_denials: denials })).map((e) => e.type)).toEqual(['error']));
+});

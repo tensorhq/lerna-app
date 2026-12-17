@@ -1,11 +1,11 @@
 import type { Repo } from '@/lib/db/repo';
 import type { ClaudeRunner } from '@/lib/claude/runner';
 import type { ClaudeEvent } from '@/lib/claude/stream';
-import { collectChanges, runWithSession } from '@/lib/claude/session';
+import { collectChanges, collectDenied, runWithSession } from '@/lib/claude/session';
 import { detach } from '@/lib/detach';
 import { unreportedCodeRuns } from '@/lib/run/codeRuns';
 import { SIDE_FOLLOWUP_FRAMING, foldersNote, gistPrompt, sideQuestionPrompt } from '@/lib/teacher/prompts';
-import { BusyError, NotFoundError, folderOpts, renderTranscript, systemFor } from '@/lib/lesson/service';
+import { BusyError, NotFoundError, renderTranscript, runSetup, type LessonFilesDeps } from '@/lib/lesson/service';
 import { readPaperText } from '@/lib/paper/store';
 import { findQuote, sectionAt } from '@/lib/paper/quote';
 import { isCodeAnchor, isPaperAnchor, type Anchor, type PinState, type SideQuestion, type SideTurn } from '@/lib/types';
@@ -24,7 +24,7 @@ export function createSideService(deps: {
   onGist?: (lessonId: string) => void;
   /** Reads a paper's extracted text; injectable so tests need no disk. */
   paperText?: (paperId: string) => { pages: string[] } | null;
-}) {
+} & LessonFilesDeps) {
   const { repo, runner, onGist } = deps;
   const paperText = deps.paperText ?? readPaperText;
   const following = new Set<string>();
@@ -99,16 +99,20 @@ export function createSideService(deps: {
       // Side questions see the lesson's code folders too, and may edit the writable ones (owner decision).
       const folders = repo.usableFolders(lessonId);
       const sq = foldersNote(folders) + unreportedCodeRuns(repo, lessonId).block + sideQuestionPrompt(anchor, question, whereOf(anchor));
-      const system = systemFor(repo, lessonId);
-      const dirs = folderOpts(folders);
       const changed: string[] = [];
-      const source = collectChanges(lesson.claudeSessionId
-        ? runWithSession(
-            runner,
-            { prompt: sq, resume: lesson.claudeSessionId, fork: true, appendSystemPrompt: system, tools: 'web', ...dirs },
-            () => transcript,
-          )
-        : runner.run({ prompt: transcript + sq, appendSystemPrompt: system, tools: 'web', ...dirs }), changed);
+      // Side questions see the lesson's files too (but neither carry nor clear the "I added" note).
+      const source = collectChanges(collectDenied((async function* () {
+        const { system, dirs } = await runSetup(repo, lessonId, folders, deps);
+        // Read after runSetup: preparing the files may have dropped the lesson's session.
+        const session = repo.getLesson(lessonId)?.claudeSessionId ?? null;
+        yield* session
+          ? runWithSession(
+              runner,
+              { prompt: sq, resume: session, fork: true, appendSystemPrompt: system, tools: 'web', ...dirs },
+              () => transcript,
+            )
+          : runner.run({ prompt: transcript + sq, appendSystemPrompt: system, tools: 'web', ...dirs });
+      })(), []), changed);
       let ok = false;
       const events = detach(source, (done) => {
         repo.addSideTurn(sqId, 'assistant', done.text, changed);
@@ -135,8 +139,6 @@ export function createSideService(deps: {
         if (!lesson) throw new NotFoundError();
         const prior = repo.listSideTurns(sideQuestionId);
         const folders = repo.usableFolders(sq.lessonId);
-        const dirs = folderOpts(folders);
-        const system = systemFor(repo, sq.lessonId);
         const rebuild = () =>
           renderTranscript(repo.listMessages(sq.lessonId)) + renderSideThread(sq.anchor, prior) + foldersNote(folders) + unreportedCodeRuns(repo, sq.lessonId).block + SIDE_FOLLOWUP_FRAMING;
         repo.addSideTurn(sideQuestionId, 'user', text);
@@ -144,13 +146,18 @@ export function createSideService(deps: {
         repo.updateSideQuestion(sideQuestionId, { status: 'answering' });
         let ok = false;
         const changed: string[] = [];
-        const source = collectChanges(sq.claudeSessionId
-          ? runWithSession(
-              runner,
-              { prompt: text, resume: sq.claudeSessionId, appendSystemPrompt: system, tools: 'web', ...dirs },
-              rebuild,
-            )
-          : runner.run({ prompt: rebuild() + text, appendSystemPrompt: system, tools: 'web', ...dirs }), changed);
+        const source = collectChanges(collectDenied((async function* () {
+          const { system, dirs } = await runSetup(repo, sq.lessonId, folders, deps);
+          // Read after runSetup: preparing the files may have dropped this thread's session.
+          const session = getSide(sideQuestionId)?.claudeSessionId ?? null;
+          yield* session
+            ? runWithSession(
+                runner,
+                { prompt: text, resume: session, appendSystemPrompt: system, tools: 'web', ...dirs },
+                rebuild,
+              )
+            : runner.run({ prompt: rebuild() + text, appendSystemPrompt: system, tools: 'web', ...dirs });
+        })(), []), changed);
         return detach(source, (done) => {
           repo.addSideTurn(sideQuestionId, 'assistant', done.text, changed);
           repo.updateSideQuestion(sideQuestionId, {

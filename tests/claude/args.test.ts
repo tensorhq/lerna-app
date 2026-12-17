@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildArgs } from '@/lib/claude/args';
+import { buildArgs, isSecretPath } from '@/lib/claude/args';
 
 describe('buildArgs', () => {
   it('web tools → --tools WebSearch WebFetch --allowedTools WebSearch,WebFetch', () => {
@@ -123,5 +123,22 @@ describe('buildArgs with code folders', () => {
   it("tools 'none' never reads folders", () => {
     expect(buildArgs({ prompt: 'x', tools: 'none', readDirs: ['/a'], writeDirs: ['/a'] }))
       .toEqual(buildArgs({ prompt: 'x', tools: 'none' }));
+  });
+});
+
+describe('isSecretPath', () => {
+  it('matches the secret patterns at any depth', () => {
+    for (const p of ['/a/.env', '/a/b/.env.local', '/k.pem', '/x/y/server.key', '/h/.ssh/id_rsa', '/h/id_ed25519.pub',
+      '/h/.aws/credentials', '/h/.aws/config', '/h/.netrc', '/p/my-credentials.json', '/h/.npmrc', '/h/.pypirc',
+      '/r/.git/config', '/c.p12', '/c.pfx', '/h/.pgpass', '/t/terraform.tfstate', '/t/terraform.tfstate.backup'])
+      expect(isSecretPath(p), p).toBe(true);
+  });
+  it('a folder whose contents are all secret counts too', () => {
+    expect(isSecretPath('/h/.ssh')).toBe(true);
+    expect(isSecretPath('/h/.aws/')).toBe(true);
+  });
+  it('leaves ordinary paths alone', () => {
+    for (const p of ['/a/env.txt', '/a/b/main.py', '/h/Desktop/paper.pdf', '/r/.git/HEAD', '/r/.gitconfig', '/h/sshd', '/a/keys.md', '/h/.zshrc', '/a/notes.env.md'])
+      expect(isSecretPath(p), p).toBe(false);
   });
 });

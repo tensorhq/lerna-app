@@ -2,7 +2,13 @@ export type ClaudeErrorKind = 'not_installed' | 'logged_out' | 'rate_limited' | 
 export type ClaudeEvent =
   | { type: 'session'; sessionId: string }
   | { type: 'text'; delta: string }
-  | { type: 'done'; sessionId: string; text: string }
+  /**
+   * `denied` is only set on a lesson turn's final event: the paths Lerna may offer the reader to allow
+   * (see the lesson service).
+   */
+  | { type: 'done'; sessionId: string; text: string; denied?: string[] }
+  /** Paths of Read/Grep/Glob calls the permission rules refused (from the `result` line), as Claude asked for them. */
+  | { type: 'denied'; paths: string[] }
   /** A file an Edit/Write call changed (the call succeeded). Only with an `edits` map (see parseLine). */
   | { type: 'file_changed'; path: string }
   | { type: 'error'; error: ClaudeErrorKind; message: string };
@@ -12,6 +18,25 @@ export function classifyError(text: string): ClaudeErrorKind {
   if (/not logged in|please run \/login|invalid api key|authentication/i.test(text)) return 'logged_out';
   if (/rate limit|usage limit|429/i.test(text)) return 'rate_limited';
   return 'failed';
+}
+
+/** The read tools whose refusals are reported as `denied`. */
+const READ_TOOLS = new Set(['Read', 'Grep', 'Glob']);
+
+/**
+ * The paths in a `result` line's `permission_denials`, whose items (checked with real claude in
+ * tests/claude/denials.real.test.ts) are `{ tool_name, tool_use_id, tool_input }`; Read's input names a
+ * `file_path`, Grep's and Glob's a `path`.
+ */
+function deniedPaths(denials: unknown): string[] {
+  if (!Array.isArray(denials)) return [];
+  const out: string[] = [];
+  for (const d of denials) {
+    if (!d || !READ_TOOLS.has(d.tool_name)) continue;
+    const p = d.tool_input?.file_path ?? d.tool_input?.path;
+    if (typeof p === 'string' && p) out.push(p);
+  }
+  return out;
 }
 
 /** The file-editing tools whose `file_path` input names the file they change. */
@@ -60,7 +85,11 @@ export function parseLine(line: string, edits?: Map<string, string>): ClaudeEven
       const error = j.startup_failure_reason === 'resume_target_not_found' ? 'session_missing' : classifyError(message);
       return [{ type: 'error', error, message }];
     }
-    return [{ type: 'done', sessionId: String(j.session_id ?? ''), text: String(j.result ?? '') }];
+    const done: ClaudeEvent = { type: 'done', sessionId: String(j.session_id ?? ''), text: String(j.result ?? '') };
+    // Only with a successful result, and before done (nothing after done is passed on). An error result
+    // stays alone: a missing session must be the first thing runWithSession sees.
+    const paths = deniedPaths(j.permission_denials);
+    return paths.length ? [{ type: 'denied', paths }, done] : [done];
   }
   return [];
 }

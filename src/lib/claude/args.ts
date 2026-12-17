@@ -35,6 +35,29 @@ export const SECRET_PATTERNS = [
 ];
 
 /**
+ * One SECRET_PATTERNS glob as a regex, with Claude Code's rule semantics: a leading `**\/` is any depth
+ * (including none), a trailing `/**` is everything below, `*` stays within one path segment. Two
+ * deliberate widenings, since this only ever withholds a path: a trailing `/**` also matches the folder
+ * itself (`~/.ssh` is as secret as what's in it), and matching ignores case (macOS file names do).
+ */
+function secretRegex(glob: string): RegExp {
+  let g = glob;
+  let head = '^';
+  let tail = '$';
+  if (g.startsWith('**/')) { head = '^(?:.*/)?'; g = g.slice(3); }
+  if (g.endsWith('/**')) { tail = '(?:/.*)?$'; g = g.slice(0, -3); }
+  const body = g.split('*').map((s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('[^/]*');
+  return new RegExp(head + body + tail, 'i');
+}
+const SECRET_REGEXES = SECRET_PATTERNS.map(secretRegex);
+
+/** The path (absolute) is one Claude may never read: it matches a SECRET_PATTERNS entry. */
+export function isSecretPath(p: string): boolean {
+  const s = p.length > 1 ? p.replace(/\/+$/, '') : p;
+  return SECRET_REGEXES.some((r) => r.test(s));
+}
+
+/**
  * Files Claude may never edit when a folder is writable, even inside it: shell startup files and launch
  * agents run code later, outside any permission check.
  */

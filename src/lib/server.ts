@@ -1,6 +1,7 @@
 import { openDb } from '@/lib/db/db';
 import { createRepo } from '@/lib/db/repo';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import { createCliRunner, type ClaudeRunner } from '@/lib/claude/runner';
 import { localTransport, sshTransport } from '@/lib/claude/transport';
 import { createLessonService } from '@/lib/lesson/service';
@@ -12,7 +13,7 @@ import type { Repo } from '@/lib/db/repo';
 import { createEnvManager } from '@/lib/run/env';
 import { machineFor } from '@/lib/run/machine';
 import { createRunService, runTimeoutMs } from '@/lib/run/service';
-import { readPaperText } from '@/lib/paper/store';
+import { paperDir, readPaperText } from '@/lib/paper/store';
 import { createPaperFetcher } from '@/lib/paper/fetch';
 import { createRepoService } from '@/lib/repo/service';
 import { githubApi } from '@/lib/repo/meta';
@@ -37,10 +38,22 @@ function build() {
   });
   gp.__lernaRunStart = (lessonId) => runs.startSession(lessonId);
   const notes = createNotesService({ repo, runner });
-  const side = createSideService({ repo, runner, onGist: (lessonId) => notes.request(lessonId) });
+  const ssh = () => claudeConfig(repo.getSetting).transport === 'ssh';
+  // Lesson turns and side questions read the lesson's files and a PDF paper's folder (lazy: files is built below).
+  const filesDeps = {
+    prepareFiles: (lessonId: string) => files.prepare(lessonId),
+    // The paper's PDF is only on this Mac: an SSH run has no copy to read.
+    paperDir: (paperId: string) => (ssh() ? null : paperDir(paperId)),
+  };
+  const side = createSideService({ repo, runner, onGist: (lessonId) => notes.request(lessonId), ...filesDeps });
   const lessons = createLessonService({
     repo,
     runner,
+    ...filesDeps,
+    takeNoteLine: (lessonId) => files.takeNoteLine(lessonId),
+    // A refused path is offered only if it exists where the run was. Over SSH that isn't checked here:
+    // Allow runs the usual folder checks on the server.
+    pathExists: (p) => ssh() || fs.existsSync(p),
     onTurn: (lessonId) => side.ensureGists(lessonId),
     paperText: readPaperText,
     onTurnDone: (lessonId) => {

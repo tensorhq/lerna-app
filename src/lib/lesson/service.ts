@@ -1,8 +1,10 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import type { Repo } from '@/lib/db/repo';
 import type { ClaudeRunner } from '@/lib/claude/runner';
 import type { ClaudeEvent } from '@/lib/claude/stream';
-import { collectChanges, runWithSession } from '@/lib/claude/session';
-import type { RunOpts } from '@/lib/claude/args';
+import { collectChanges, collectDenied, runWithSession } from '@/lib/claude/session';
+import { isSecretPath, type RunOpts } from '@/lib/claude/args';
 import { PAPER_MAX_STEPS, PAPER_SYSTEM, REPO_SYSTEM, TEACHER_SYSTEM, foldersNote, lessonContext, outlineAgainPrompt, outlinePrompt, paperOutlineAgainPrompt, paperStartPrompt, repoOutlineAgainPrompt, repoStartPrompt } from '@/lib/teacher/prompts';
 import { extractStepDone, newStepId, parseOutline } from '@/lib/teacher/outline';
 import { segmentReply } from '@/lib/notes/segments';
@@ -50,6 +52,45 @@ export function systemFor(repo: Repo, lessonId: string): string {
   return repo.lessonPaper(lessonId) ? PAPER_SYSTEM : TEACHER_SYSTEM;
 }
 
+/** What a lesson's runs may read besides its folders (see runSetup). */
+export type LessonFilesDeps = {
+  /** Readies the lesson's files on the run machine: their folder (null without files) and the system block listing them. May drop the lesson's sessions. */
+  prepareFiles?: (lessonId: string) => Promise<{ readDir: string | null; system: string }>;
+  /** The folder of a paper from a PDF on the run machine; null when the run machine has no copy (SSH). */
+  paperDir?: (paperId: string) => string | null;
+};
+
+/**
+ * The system prompt and folders for a lesson turn or side question run: the lesson's folders, plus the
+ * files folder and a PDF paper's folder, which are only ever readable. Awaits prepareFiles, which may drop
+ * the lesson's sessions, so read the session id to resume only after this.
+ */
+export async function runSetup(repo: Repo, lessonId: string, folders: Folder[], deps: LessonFilesDeps):
+  Promise<{ system: string; dirs: Pick<RunOpts, 'readDirs' | 'writeDirs'> }> {
+  const files = deps.prepareFiles ? await deps.prepareFiles(lessonId) : { readDir: null, system: '' };
+  const paper = repo.lessonPaper(lessonId);
+  const paperFolder = paper?.origin === 'file' ? deps.paperDir?.(paper.id) ?? null : null;
+  const dirs = folderOpts(folders);
+  const extra = [files.readDir, paperFolder].filter((d): d is string => !!d && !dirs.readDirs?.includes(d));
+  return {
+    system: systemFor(repo, lessonId) + files.system,
+    dirs: extra.length ? { ...dirs, readDirs: [...(dirs.readDirs ?? []), ...extra] } : dirs,
+  };
+}
+
+/**
+ * The refused paths a reader may be offered to allow: absolute ones, each once, never a secret (they'd be
+ * refused anyway), and only those that exist on the machine the run used.
+ */
+export function offerablePaths(paths: string[], exists: (p: string) => boolean): string[] {
+  const out: string[] = [];
+  for (const p of paths) {
+    if (!path.isAbsolute(p) || out.includes(p) || isSecretPath(p)) continue;
+    if (exists(p)) out.push(p);
+  }
+  return out;
+}
+
 type PaperText = { source: string | null; pages: string[] };
 
 export class NothingToRetryError extends Error {
@@ -65,8 +106,13 @@ export function createLessonService(deps: {
   onTurnDone?: (lessonId: string) => void;
   /** Reads a paper's text from disk; tests inject a fake. */
   paperText?: (paperId: string) => PaperText | null;
-}) {
+  /** The "I added …" line for the next turn and the last note it covers (the files service). */
+  takeNoteLine?: (lessonId: string) => { line: string; upTo: number } | null;
+  /** Whether a path exists on the machine runs use now (local: the disk; SSH: not checked, so true). */
+  pathExists?: (p: string) => boolean;
+} & LessonFilesDeps) {
   const { repo, runner, onTurn, onTurnDone } = deps;
+  const pathExists = deps.pathExists ?? ((p: string) => fs.existsSync(p));
   const paperText = deps.paperText ?? readPaperText;
   const running = new Map<string, true>();
 
@@ -87,11 +133,11 @@ export function createLessonService(deps: {
     const release = lock(lesson.id);
     repo.addMessage(lesson.id, 'user', shown, prompt);
     const changed: string[] = [];
-    const source = collectChanges(runWithSession(
-      runner,
-      { prompt, resume: null, appendSystemPrompt: systemFor(repo, lesson.id), tools: 'web', ...folderOpts(folders) },
-      () => '',
-    ), changed);
+    const source = collectChanges(collectDenied((async function* () {
+      // A new lesson normally has no files yet; prepared anyway, like every turn.
+      const { system, dirs } = await runSetup(repo, lesson.id, folders, deps);
+      yield* runWithSession(runner, { prompt, resume: null, appendSystemPrompt: system, tools: 'web', ...dirs }, () => '');
+    })(), []), changed);
     const maxSteps = paper || ghRepo ? PAPER_MAX_STEPS : undefined;
     const events = detach(source, (done) => {
       const parsed = parseOutline(done.text, maxSteps);
@@ -161,6 +207,9 @@ export function createLessonService(deps: {
         const retried = opts.retry ? (last?.role === 'user' ? last : null) : undefined;
         if (retried === null) throw new NothingToRetryError();
         if (retried) { previous = previous.slice(0, -1); text = retried.content; }
+        // Files added or removed since the last turn: one line before the text (a retry resends its own).
+        const fileNote = retried ? null : deps.takeNoteLine?.(lessonId) ?? null;
+        if (fileNote) text = `${fileNote.line}\n\n${text}`;
         try { onTurn?.(lessonId); } catch (err) { console.error('[lesson] onTurn failed', err); }
 
         const { block, updates } = buildSideBlock(repo.listSideQuestions(lessonId));
@@ -188,14 +237,21 @@ export function createLessonService(deps: {
           : (needOutline ? again : lessonContext(lesson)) + note + block + runs.block + text;
         if (retried) repo.setSentContent(retried.id, sentContent);
         else repo.addMessage(lessonId, 'user', text, sentContent);
-        // No session yet (the start failed before one existed): seed the history so the teacher has it.
-        const seed = !lesson.claudeSessionId && previous.length ? renderTranscript(previous) : '';
+        if (fileNote) repo.clearFileNotes(lessonId, fileNote.upTo);
         const changed: string[] = [];
-        const source = collectChanges(runWithSession(
-          runner,
-          { prompt: seed + sentContent, resume: lesson.claudeSessionId, appendSystemPrompt: systemFor(repo, lessonId), tools: 'web', ...folderOpts(folders) },
-          () => renderTranscript(previous),
-        ), changed);
+        const denied: string[] = [];
+        const source = collectChanges(collectDenied((async function* () {
+          const { system, dirs } = await runSetup(repo, lessonId, folders, deps);
+          // Read after runSetup: preparing the files may have dropped the session.
+          const resume = repo.getLesson(lessonId)?.claudeSessionId ?? null;
+          // No session (the start failed before one existed, or it was dropped): seed the history so the teacher has it.
+          const seed = !resume && previous.length ? renderTranscript(previous) : '';
+          yield* runWithSession(
+            runner,
+            { prompt: seed + sentContent, resume, appendSystemPrompt: system, tools: 'web', ...dirs },
+            () => renderTranscript(previous),
+          );
+        })(), denied), changed);
         return detach(source, (done) => {
           const { clean, markers } = extractStepDone(done.text);
           // Markers and segments refer to the plan this turn was sent with (setOutline is refused meanwhile).
@@ -221,7 +277,7 @@ export function createLessonService(deps: {
           // markReported only clears a run whose ran_at is unchanged, so a run that finished during the turn stays unreported.
           for (const r of runs.reported) repo.markReported(r.messageId, r.index, r.ranAt);
           try { onTurnDone?.(lessonId); } catch (err) { console.error('[lesson] onTurnDone failed', err); }
-          return { ...done, text: shown };
+          return { ...done, text: shown, denied: offerablePaths(denied, pathExists) };
         }, release);
       } catch (err) {
         release();
