@@ -69,7 +69,8 @@ function homeChain(home: string): Set<string> {
  * folder or a parent of it, the data volume; by path and by device+inode). Returns its real path.
  */
 export function checkLocalFolder(p: string, home: string = os.homedir()): string {
-  if (!p || !path.isAbsolute(p)) throw new FolderError(`Use a full path, starting with /: ${p || '(empty)'}`);
+  if (p === '~' || p.startsWith('~/')) p = path.join(home, p.slice(1));
+  if (!p || !path.isAbsolute(p)) throw new FolderError(`Use a full path, starting with / or ~/: ${p || '(empty)'}`);
   let real: string;
   try {
     real = fs.realpathSync(p);
@@ -89,9 +90,12 @@ function safeReal(p: string): string { try { return fs.realpathSync(p); } catch 
  * shell-quoted, never interpolated. A login banner may print first, so the last two lines are read.
  */
 export async function checkRemoteFolder(host: string, p: string, run: RemoteRun = sshRun): Promise<string> {
-  if (!p || !p.startsWith('/')) throw new FolderError(`Use a full path, starting with /: ${p || '(empty)'}`);
+  const tilde = p === '~' || p.startsWith('~/');
+  if (!p || !(p.startsWith('/') || tilde)) throw new FolderError(`Use a full path, starting with / or ~/: ${p || '(empty)'}`);
   if (/[\n\r\0]/.test(p)) throw new FolderError(`No such folder on the server: ${p}`);
-  const q = shellQuote(p);
+  // ~/… is the server's home: its shell expands "$HOME", the rest stays quoted.
+  const rest = p.slice(2);
+  const q = !tilde ? shellQuote(p) : rest ? `"$HOME"/${shellQuote(rest)}` : '"$HOME"';
   let r: Awaited<ReturnType<RemoteRun>>;
   try {
     r = await run(host, `if test -d ${q}; then cd -P -- ${q} && pwd -P && cd && pwd -P; else echo LERNA-NO-DIR; fi`);

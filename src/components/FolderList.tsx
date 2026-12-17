@@ -70,7 +70,7 @@ export function FolderList({ folders, onChange, disabled, busyNote }: {
         </ul>
       )}
       <form className="folder-add" onSubmit={(e) => { e.preventDefault(); void add(); }}>
-        <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="/full/path/to/a/project" disabled={off}
+        <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="~/path/to/a/project" disabled={off}
           aria-label="Folder path" spellCheck={false} autoCapitalize="off" autoCorrect="off" />
         <button type="submit" className="ghost small" disabled={off || !draft.trim()}>{saving ? 'Checking…' : 'Add folder'}</button>
       </form>

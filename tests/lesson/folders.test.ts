@@ -278,6 +278,12 @@ describe('folder checks over SSH', () => {
     await expect(checkRemoteFolder('box', '/home/me', fake('/home/me\n/home/me\n'))).rejects.toThrow('Pick a project folder');
     await expect(checkRemoteFolder('box', 'rel/x', fake(''))).rejects.toThrow(/full path/);
     await expect(checkRemoteFolder('box', '/a(b)', fake('/a(b)\n/home/me\n'))).rejects.toThrow(/can't use a folder/);
+    // ~/ is the server's home: expanded by its shell ("$HOME"), the rest still quoted.
+    cmds.length = 0;
+    expect(await checkRemoteFolder('box', "~/My Papers/it's", fake('/home/me/My Papers/it\'s\n/home/me\n'))).toBe("/home/me/My Papers/it's");
+    expect(cmds[0]).toContain(`test -d "$HOME"/'My Papers/it'\\''s'`);
+    await expect(checkRemoteFolder('box', '~', fake('/home/me\n/home/me\n'))).rejects.toThrow('Pick a project folder');
+    await expect(checkRemoteFolder('box', '~other/x', fake(''))).rejects.toThrow(/full path/);
     const ssh = { transport: 'ssh' as const, host: 'box', installId: 'i' };
     expect(await checkFolders([{ path: '/x', writable: false }, { path: '/y', writable: true }], ssh, fake('/srv/same\n/home/me\n')))
       .toEqual([{ path: '/srv/same', writable: true }]);
@@ -294,6 +300,10 @@ describe('folders that are too broad', () => {
     const proj = path.join(home, 'proj');
     fs.mkdirSync(proj, { recursive: true });
     expect(checkLocalFolder(proj, home)).toBe(proj);
+    // ~ and ~/ are the home folder.
+    expect(checkLocalFolder('~/proj', home)).toBe(proj);
+    expect(() => checkLocalFolder('~', home)).toThrow(TOO);
+    expect(() => checkLocalFolder('~other/proj', home)).toThrow(/full path/);
     for (const p of [home, users, root, '/', path.join(home, '..', 'me')]) expect(() => checkLocalFolder(p, home), p).toThrow(TOO);
     // A link to home is home.
     const link = path.join(root, 'home-link');
