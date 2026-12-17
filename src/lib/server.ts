@@ -18,6 +18,8 @@ import { createRepoService } from '@/lib/repo/service';
 import { githubApi } from '@/lib/repo/meta';
 import { localHost, sshHost } from '@/lib/repo/host';
 import { createSessionPool, type RunnerSession } from '@/lib/run/session';
+import { createFilesService } from '@/lib/files/service';
+import { localFilesHost, sshFilesHost } from '@/lib/files/host';
 
 function build() {
   // One Lerna server per ~/.lerna (spec decision 7). src/proxy.ts answers 503 before routes get here;
@@ -56,7 +58,18 @@ function build() {
       return cfg.transport === 'ssh' ? sshHost(cfg.host, cfg.installId) : localHost();
     },
   });
-  return { repo, runner, lessons, side, notes, envs, runs, papers, repos };
+  const localFiles = localFilesHost();
+  const files = createFilesService({
+    repo,
+    local: localFiles,
+    runHost: () => {
+      const cfg = claudeConfig(repo.getSetting);
+      return cfg.transport === 'ssh' ? sshFilesHost(cfg.host, cfg.installId) : localFiles;
+    },
+    config: () => claudeConfig(repo.getSetting),
+    isBusy: (id) => lessons.isBusy(id),
+  });
+  return { repo, runner, lessons, side, notes, envs, runs, papers, repos, files };
 }
 
 // One session pool per process (it registers onShutdown; HMR must not create more). Its start goes to the

@@ -1,5 +1,6 @@
 export type FileKind = 'image' | 'pdf' | 'text';
 
+const MAX_NAME = 120;
 const IMAGE_EXT = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp']);
 
 function startsWith(head: Buffer, bytes: number[], at = 0): boolean {
@@ -50,20 +51,26 @@ export function safeName(name: string): string | null {
     clean = clean.trim().replace(/^\.+/, '');
   }
   if (!clean || clean === '.' || clean === '..') return null;
-  if (clean.length <= 120) return clean;
+  if (clean.length <= MAX_NAME) return clean;
   const dot = clean.lastIndexOf('.');
   const ext = dot > 0 && clean.length - dot <= 20 ? clean.slice(dot) : '';
-  return clean.slice(0, 120 - ext.length) + ext;
+  return clean.slice(0, MAX_NAME - ext.length) + ext;
 }
 
-/** `a.pdf` -> `a (2).pdf` -> `a (3).pdf` until the name is not in `taken`. */
-export function uniqueName(name: string, taken: Set<string>): string {
-  if (!taken.has(name)) return name;
+/**
+ * `a.pdf` -> `a (2).pdf` -> `a (3).pdf` until the name is not in `taken` (does not add it). With
+ * `ignoreCase`, `taken` holds lowercased names and a candidate is compared lowercased (case-insensitive
+ * disks). The stem is shortened when needed so a numbered name still fits safeName's 120 characters.
+ */
+export function uniqueName(name: string, taken: Set<string>, opts: { ignoreCase?: boolean } = {}): string {
+  const has = (n: string) => taken.has(opts.ignoreCase ? n.toLowerCase() : n);
+  if (!has(name)) return name;
   const dot = name.lastIndexOf('.');
   const stem = dot > 0 ? name.slice(0, dot) : name;
   const ext = dot > 0 ? name.slice(dot) : '';
   for (let n = 2; ; n++) {
-    const candidate = `${stem} (${n})${ext}`;
-    if (!taken.has(candidate)) return candidate;
+    const suffix = ` (${n})${ext}`;
+    const candidate = `${stem.slice(0, Math.max(1, MAX_NAME - suffix.length)).trimEnd()}${suffix}`;
+    if (!has(candidate)) return candidate;
   }
 }

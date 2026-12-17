@@ -68,4 +68,18 @@ describe('uniqueName', () => {
     expect(uniqueName('a.pdf', new Set(['a.pdf', 'a (2).pdf']))).toBe('a (3).pdf');
     expect(uniqueName('README', new Set(['README']))).toBe('README (2)');
   });
+
+  it('compares lowercased with ignoreCase, keeping the name as given', () => {
+    expect(uniqueName('a.pdf', new Set(['a.pdf']), { ignoreCase: true })).toBe('a (2).pdf');
+    expect(uniqueName('A.PDF', new Set(['a.pdf', 'a (2).pdf']), { ignoreCase: true })).toBe('A (3).PDF');
+    expect(uniqueName('A.pdf', new Set(['a.pdf']))).toBe('A.pdf');
+  });
+
+  it('keeps a numbered name within 120 characters', () => {
+    const long = `${'x'.repeat(116)}.pdf`;
+    const got = uniqueName(long, new Set([long]));
+    expect(got).toHaveLength(120);
+    expect(got.endsWith(' (2).pdf')).toBe(true);
+    expect(safeName(got)).toBe(got);
+  });
 });
