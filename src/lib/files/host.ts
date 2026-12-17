@@ -14,7 +14,14 @@ export type FilesHost = {
   put(lessonId: string, name: string, bytes: Buffer): Promise<void>;
   remove(lessonId: string, name: string): Promise<void>;
   has(lessonId: string, name: string): Promise<boolean>;
+  /** Every entry name in the files folder (temp files included); [] when the folder doesn't exist. */
+  list(lessonId: string): Promise<string[]>;
+  /** Deletes leftover `.tmp-*` uploads in the files folder. */
+  removeTemps(lessonId: string): Promise<void>;
 };
+
+const TMP = '.tmp-';
+const LIST_MARK = 'LERNA-FILES-LIST';
 
 const PUT_TIMEOUT_MS = 120_000;
 
@@ -38,7 +45,7 @@ export function localFilesHost(): FilesHost {
     async put(lessonId, name, bytes) {
       checkName(name);
       const d = await dir(lessonId);
-      const tmp = path.join(d, `.tmp-${crypto.randomBytes(6).toString('hex')}`);
+      const tmp = path.join(d, `${TMP}${crypto.randomBytes(6).toString('hex')}`);
       try {
         fs.writeFileSync(tmp, bytes);
         fs.renameSync(tmp, path.join(d, name));
@@ -54,6 +61,19 @@ export function localFilesHost(): FilesHost {
     async has(lessonId, name) {
       checkName(name);
       return fs.existsSync(path.join(await dir(lessonId), name));
+    },
+    async list(lessonId) {
+      checkLesson(lessonId);
+      try {
+        return fs.readdirSync(path.join(lernaHome(), 'lessons', lessonId, 'files'));
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code === 'ENOENT') return [];
+        throw e;
+      }
+    },
+    async removeTemps(lessonId) {
+      const d = await dir(lessonId);
+      for (const n of fs.readdirSync(d)) if (n.startsWith(TMP)) fs.rmSync(path.join(d, n), { force: true });
     },
   };
 }
@@ -77,7 +97,7 @@ export function sshFilesHost(host: string, installId: string, run: RemoteRun = s
     async put(lessonId, name, bytes) {
       checkName(name);
       const d = rel(lessonId);
-      const tmp = `${d}/${shellQuote(`.tmp-${crypto.randomBytes(6).toString('hex')}`)}`;
+      const tmp = `${d}/${shellQuote(`${TMP}${crypto.randomBytes(6).toString('hex')}`)}`;
       const r = await run(host, `mkdir -p ${d} && base64 -d > ${tmp} && [ "$(wc -c < ${tmp} | tr -d ' ')" -eq ${bytes.length} ] && mv -f ${tmp} ${d}/${shellQuote(name)}`, bytes.toString('base64'), PUT_TIMEOUT_MS);
       if (r.code !== 0) throw fail("Couldn't copy the file to the server", r);
     },
@@ -92,6 +112,19 @@ export function sshFilesHost(host: string, installId: string, run: RemoteRun = s
       if (r.code === 0) return true;
       if (r.code === 1) return false;
       throw fail("Couldn't check the file on the server", r);
+    },
+    async list(lessonId) {
+      // A marker line first: a login banner may print before it. ls -A1 prints one name per line.
+      const r = await run(host, `echo ${LIST_MARK}; if cd ${rel(lessonId)} 2>/dev/null; then ls -A1; fi`);
+      if (r.code !== 0) throw fail("Couldn't list the files on the server", r);
+      const lines = r.stdout.split('\n').map((l) => l.replace(/\r$/, ''));
+      const at = lines.lastIndexOf(LIST_MARK);
+      if (at < 0) throw fail("Couldn't list the files on the server", r);
+      return lines.slice(at + 1).filter((l) => l !== '');
+    },
+    async removeTemps(lessonId) {
+      const r = await run(host, `rm -f ${rel(lessonId)}/${shellQuote(TMP)}*`);
+      if (r.code !== 0) throw fail("Couldn't clean up the files folder on the server", r);
     },
   };
 }

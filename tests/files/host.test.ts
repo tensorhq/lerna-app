@@ -34,6 +34,18 @@ describe('localFilesHost', () => {
     await h.remove('abc-1', 'a.txt');
   });
 
+  it('lists entries (none when the folder is missing) and removes temp files', async () => {
+    const h = localFilesHost();
+    expect(await h.list('abc-2')).toEqual([]);
+    expect(fs.existsSync(path.join(tmp, 'lessons', 'abc-2'))).toBe(false);
+    await h.put('abc-2', 'a.txt', Buffer.from('a'));
+    const d = await h.dir('abc-2');
+    fs.writeFileSync(path.join(d, '.tmp-left'), 'x');
+    expect((await h.list('abc-2')).sort()).toEqual(['.tmp-left', 'a.txt']);
+    await h.removeTemps('abc-2');
+    expect(await h.list('abc-2')).toEqual(['a.txt']);
+  });
+
   it('rejects bad lesson ids and names', async () => {
     const h = localFilesHost();
     await expect(h.dir('../x')).rejects.toThrow();
@@ -86,6 +98,19 @@ describe('sshFilesHost', () => {
     expect(f.calls[1].cmd).toContain('rm -f');
     const no = sshFilesHost('box', 'inst', fake('', 1).run);
     expect(await no.has('L1', 'a.txt')).toBe(false);
+  });
+
+  it('lists after the marker, ignoring a banner; removes temps with a quoted glob in the folder', async () => {
+    const f = fake('Welcome\nLERNA-FILES-LIST\na.txt\n.tmp-1\r\n');
+    const h = sshFilesHost('box', 'inst', f.run);
+    expect(await h.list('L1')).toEqual(['a.txt', '.tmp-1']);
+    expect(f.calls[0].cmd).toContain(`cd "$HOME"/.lerna-remote/'inst'/lessons/'L1'/files`);
+    expect(f.calls[0].cmd).toContain('ls -A1');
+    expect(await sshFilesHost('box', 'inst', fake('LERNA-FILES-LIST\n').run).list('L1')).toEqual([]);
+    await h.removeTemps('L1');
+    expect(f.calls[1].cmd).toBe(`rm -f "$HOME"/.lerna-remote/'inst'/lessons/'L1'/files/'.tmp-'*`);
+    await expect(sshFilesHost('box', 'inst', fake('', 3).run).list('L1')).rejects.toThrow(/boom/);
+    await expect(sshFilesHost('box', 'inst', fake('no marker\n').run).list('L1')).rejects.toThrow();
   });
 
   it('throws on failure, and on bad input before running', async () => {

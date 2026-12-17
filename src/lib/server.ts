@@ -67,7 +67,8 @@ function build() {
       return cfg.transport === 'ssh' ? sshFilesHost(cfg.host, cfg.installId) : localFiles;
     },
     config: () => claudeConfig(repo.getSetting),
-    isBusy: (id) => lessons.isBusy(id),
+    // Same rule as the folders route: a turn or a side answer running.
+    isBusy: (id) => lessons.isBusy(id) || repo.listSideQuestions(id).some((q) => q.status === 'answering'),
   });
   return { repo, runner, lessons, side, notes, envs, runs, papers, repos, files };
 }

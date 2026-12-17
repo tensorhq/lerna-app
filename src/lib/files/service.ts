@@ -112,6 +112,8 @@ export function createFilesService(deps: {
       await local.remove(lessonId, name).catch(() => {});
       throw err;
     }
+    // The first file brings the files folder into the runs' read-only folders: sessions get rebuilt.
+    if (!existing.length) repo.dropSessions(lessonId);
     const run = deps.runHost();
     if (run.machine === local.machine) return;
     try {
@@ -133,6 +135,7 @@ export function createFilesService(deps: {
     if (folders.some((f) => f.path === checked.path)) return; // already attached: keep it as it is
     if (folders.length >= MAX_FOLDERS) throw new FolderError(`A lesson can have at most ${MAX_FOLDERS} folders`);
     repo.addFolder(lessonId, checked.path, false);
+    repo.dropSessions(lessonId); // the runs' folder list changed, as with replaceFolders
   }
 
   /** The path as written, made absolute for the server: quotes, escapes and file:// undone, `~` kept. */
@@ -150,6 +153,24 @@ export function createFilesService(deps: {
       return { real, st: fs.statSync(real) };
     } catch {
       return null;
+    }
+  }
+
+  /**
+   * On the server: deletes entries that aren't lesson files (one removed while the server was unreachable,
+   * upload leftovers), so only the lesson's files are readable there. Names that safeName wouldn't produce
+   * are never passed to remove (Lerna didn't write them).
+   */
+  async function prune(lessonId: string, run: FilesHost, keep: Set<string>): Promise<void> {
+    let temps = false;
+    for (const n of await run.list(lessonId)) {
+      if (n.startsWith('.tmp-')) temps = true;
+      else if (!keep.has(n) && safeName(n) === n) {
+        try { await run.remove(lessonId, n); } catch (err) { console.error(`[files] couldn't remove ${n} on the server`, err); }
+      }
+    }
+    if (temps) {
+      try { await run.removeTemps(lessonId); } catch (err) { console.error('[files] couldn\'t clean up the server files folder', err); }
     }
   }
 
@@ -209,6 +230,8 @@ export function createFilesService(deps: {
     remove(lessonId: string, name: string): Promise<void> {
       return serial(lessonId, async () => {
         if (!repo.removeLessonFile(lessonId, name)) return;
+        // The last file takes the files folder out of the runs' read-only folders: sessions get rebuilt.
+        if (!repo.listLessonFiles(lessonId).length) repo.dropSessions(lessonId);
         await local.remove(lessonId, name);
         const run = deps.runHost();
         if (run.machine === local.machine) return;
@@ -268,6 +291,7 @@ export function createFilesService(deps: {
         if (!files.length) return { readDir: null, system: '' };
         const run = deps.runHost();
         const dir = await run.dir(lessonId);
+        if (run.machine !== local.machine) await prune(lessonId, run, new Set(files.map((f) => f.name)));
         const listed: LessonFile[] = [];
         for (const f of files) {
           if (!f.machines.includes(run.machine)) {

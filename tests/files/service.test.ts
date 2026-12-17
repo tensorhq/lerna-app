@@ -33,6 +33,14 @@ function fakeServer(opts: { down?: boolean } = {}) {
     async put(id, name, bytes) { if (host.down) throw new Error('unreachable'); puts.push(name); store.set(`${id}/${name}`, bytes); },
     async remove(id, name) { if (host.down) throw new Error('unreachable'); store.delete(`${id}/${name}`); },
     async has(id, name) { if (host.down) throw new Error('unreachable'); return store.has(`${id}/${name}`); },
+    async list(id) {
+      if (host.down) throw new Error('unreachable');
+      return [...store.keys()].filter((k) => k.startsWith(`${id}/`)).map((k) => k.slice(id.length + 1));
+    },
+    async removeTemps(id) {
+      if (host.down) throw new Error('unreachable');
+      for (const k of [...store.keys()]) if (k.startsWith(`${id}/.tmp-`)) store.delete(k);
+    },
   };
   return host;
 }
@@ -303,6 +311,68 @@ describe('prepare', () => {
     expect(repo.listLessonFiles(lessonId).map((f) => f.machines)).toEqual([['local', 'ssh:box'], ['local', 'ssh:box']]);
     await s.prepare(lessonId);
     expect(server.puts).toEqual(['a.txt', 'b.png']);
+  });
+
+  it('removes server entries that are not lesson files before a run, never names Lerna would not write', async () => {
+    const server = fakeServer();
+    const s = service({ runHost: server });
+    await s.addUploads(lessonId, [{ name: 'a.txt', data: b64('a') }, { name: 'b.txt', data: b64('b') }]);
+    server.down = true;
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await s.remove(lessonId, 'b.txt'); // the server copy stays behind
+    server.down = false;
+    server.store.set(`${lessonId}/.tmp-abc`, Buffer.from('partial'));
+    server.store.set(`${lessonId}/bad\nname`, Buffer.from('?'));
+    const removed: string[] = [];
+    const remove = server.remove.bind(server);
+    server.remove = async (id, name) => { removed.push(name); return remove(id, name); };
+    const out = await s.prepare(lessonId);
+    expect(removed).toEqual(['b.txt']);
+    expect([...server.store.keys()].sort()).toEqual([`${lessonId}/a.txt`, `${lessonId}/bad\nname`]);
+    expect(out.system).toContain(`/srv/files/${lessonId}/a.txt`);
+    expect(out.system).not.toContain('b.txt');
+  });
+
+  it('leaves the Mac folder alone for local runs', async () => {
+    const s = service();
+    await s.addUploads(lessonId, [{ name: 'a.txt', data: b64('a') }]);
+    fs.writeFileSync(path.join(filesDir(), 'other.txt'), 'x');
+    await s.prepare(lessonId);
+    expect(fs.readdirSync(filesDir()).sort()).toEqual(['a.txt', 'other.txt']);
+  });
+});
+
+describe('sessions', () => {
+  const withSessions = () => {
+    repo.updateLesson(lessonId, { claudeSessionId: 'sess' });
+    const q = repo.createSideQuestion(lessonId, { messageId: 'm1', exact: 'e', prefix: 'p', suffix: 's' }, 'why?');
+    repo.updateSideQuestion(q.id, { claudeSessionId: 'side' });
+    return q.id;
+  };
+  const sessions = (qid: string) => [repo.getLesson(lessonId)!.claudeSessionId, repo.listSideQuestions(lessonId).find((q) => q.id === qid)!.claudeSessionId];
+
+  it('are dropped when the first file arrives and when the last one goes, not in between', async () => {
+    const s = service();
+    let qid = withSessions();
+    await s.addUploads(lessonId, [{ name: 'a.txt', data: b64('a') }]);
+    expect(sessions(qid)).toEqual([null, null]);
+    qid = withSessions();
+    await s.addUploads(lessonId, [{ name: 'b.txt', data: b64('b') }]);
+    await s.remove(lessonId, 'a.txt');
+    expect(sessions(qid)).toEqual(['sess', 'side']);
+    await s.remove(lessonId, 'b.txt');
+    expect(sessions(qid)).toEqual([null, null]);
+  });
+
+  it('are dropped when a folder is attached, not when it was already there', async () => {
+    fs.mkdirSync(path.join(home, 'proj'));
+    const s = service();
+    let qid = withSessions();
+    await s.allow(lessonId, ['~/proj']);
+    expect(sessions(qid)).toEqual([null, null]);
+    qid = withSessions();
+    await s.allow(lessonId, ['~/proj']);
+    expect(sessions(qid)).toEqual(['sess', 'side']);
   });
 });
 

@@ -108,6 +108,11 @@ export function createRepo(db: Db) {
     try { return fs.statSync(r.path).isDirectory(); } catch { return false; }
   };
   const machine = () => machineOf(getSetting);
+  /** Forgets the lesson's and its side questions' Claude sessions: the next turn rebuilds from the transcript. */
+  const dropSessions = (lessonId: string): void => {
+    db.prepare('UPDATE lessons SET claude_session_id = NULL WHERE id = ?').run(lessonId);
+    db.prepare('UPDATE side_questions SET claude_session_id = NULL WHERE lesson_id = ?').run(lessonId);
+  };
   const getSide = (id: string): SideQuestion | null => {
     const r = db.prepare('SELECT * FROM side_questions WHERE id = ?').get(id) as Row | undefined;
     return r ? sideOf(r) : null;
@@ -271,6 +276,11 @@ export function createRepo(db: Db) {
       const m = machine();
       return folderRows(lessonId).map((r) => ({ ...folderOf(r), unavailable: !usable(r, m) }));
     },
+    /**
+     * Drops the lesson's and its side questions' Claude sessions (made with another tool set or folder list);
+     * replaceFolders does this on a change, the files service when a folder or the files folder appears.
+     */
+    dropSessions,
     /** Adds a folder checked on the machine Claude runs on now. */
     addFolder(lessonId: string, path: string, writable = false): void {
       db.prepare('INSERT INTO lesson_folders (lesson_id, path, writable, added_at, machine) VALUES (?, ?, ?, ?, ?) ON CONFLICT (lesson_id, path) DO UPDATE SET writable = excluded.writable, machine = excluded.machine')
@@ -311,8 +321,7 @@ export function createRepo(db: Db) {
         const lock = db.prepare('UPDATE lesson_folders SET locked = 1, writable = 0 WHERE lesson_id = ? AND path = ?');
         const t = now();
         folders.forEach((f, i) => { add.run(lessonId, f.path, f.writable ? 1 : 0, t + i, tag(f.path)); if (locked.has(f.path)) lock.run(lessonId, f.path); });
-        db.prepare('UPDATE lessons SET claude_session_id = NULL WHERE id = ?').run(lessonId);
-        db.prepare('UPDATE side_questions SET claude_session_id = NULL WHERE lesson_id = ?').run(lessonId);
+        dropSessions(lessonId);
         return true;
       })();
     },
