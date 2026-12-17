@@ -480,13 +480,30 @@ describe('prepare', () => {
     expect(server.store.get(`${lessonId}/b.txt`)?.toString()).toBe('b');
     expect(out.system).toContain(`/srv/files/${lessonId}/a.txt`);
     expect(out.system).toContain(`/srv/files/${lessonId}/b.txt`);
-    // A copy that is there but wasn't recorded is marked, not sent again.
+    // A copy that is there but wasn't recorded as sent there may be stale: it is sent again.
     const other = fakeServer();
     other.machine = 'ssh:other';
-    other.store.set(`${lessonId}/a.txt`, Buffer.from('a'));
+    other.store.set(`${lessonId}/a.txt`, Buffer.from('old a'));
     await service({ runHost: other }).prepare(lessonId);
-    expect(other.puts).toEqual(['b.txt']);
+    expect(other.puts).toEqual(['a.txt', 'b.txt']);
+    expect(other.store.get(`${lessonId}/a.txt`)?.toString()).toBe('a');
     expect(repo.listLessonFiles(lessonId).map((f) => f.machines)).toEqual([['local', 'ssh:box', 'ssh:other'], ['local', 'ssh:box', 'ssh:other']]);
+  });
+
+  it('a file replaced under the same name while the server was away is sent again, not read stale', async () => {
+    const server = fakeServer();
+    const s = service({ runHost: server });
+    await s.addUploads(lessonId, [{ name: 'a.txt', data: b64('old') }]);
+    expect(server.store.get(`${lessonId}/a.txt`)?.toString()).toBe('old');
+    server.down = true;
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await s.remove(lessonId, 'a.txt');
+    await s.addUploads(lessonId, [{ name: 'a.txt', data: b64('new') }]);
+    expect(server.store.get(`${lessonId}/a.txt`)?.toString()).toBe('old'); // the server missed both
+    server.down = false;
+    await s.prepare(lessonId);
+    expect(server.store.get(`${lessonId}/a.txt`)?.toString()).toBe('new');
+    expect(repo.listLessonFiles(lessonId)[0].machines).toEqual(['local', 'ssh:box']);
   });
 
   it("fails with a clear error when a file can't be copied to the server, rather than running without it", async () => {

@@ -351,10 +351,9 @@ export function createFilesService(deps: {
           present = new Set(listing);
         }
         for (const f of files) {
-          if (present ? present.has(f.name) : f.machines.includes(run.machine)) {
-            if (!f.machines.includes(run.machine)) repo.markFileOn(lessonId, f.name, run.machine);
-            continue;
-          }
+          // There only when listed AND recorded as sent to this machine: a listed copy Lerna didn't send there
+          // may be an older file of the same name (replaced while this server was away), so it is sent again.
+          if ((!present || present.has(f.name)) && f.machines.includes(run.machine)) continue;
           try {
             const bytes = fs.readFileSync(path.join(await local.dir(lessonId), f.name));
             await run.put(lessonId, f.name, bytes);
