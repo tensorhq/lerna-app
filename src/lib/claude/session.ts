@@ -1,6 +1,6 @@
 import type { RunOpts } from './args';
 import type { ClaudeRunner } from './runner';
-import type { ClaudeEvent } from './stream';
+import type { ClaudeEvent, Denial } from './stream';
 
 /**
  * Runs `o`; if the resumed/forked session is gone (error session_missing before any text),
@@ -44,12 +44,12 @@ export async function* collectChanges(source: AsyncIterable<ClaudeEvent>, into: 
 }
 
 /**
- * Passes `source` through, minus its `denied` events: their paths go into `into` (in order, repeats
- * kept), which a lesson turn filters and puts on its final event.
+ * Passes `source` through, minus its `denied` events: their refused reads go into `into` (in order,
+ * repeats kept), which a lesson turn filters and puts on its final event as paths.
  */
-export async function* collectDenied(source: AsyncIterable<ClaudeEvent>, into: string[]): AsyncIterable<ClaudeEvent> {
+export async function* collectDenied(source: AsyncIterable<ClaudeEvent>, into: Denial[]): AsyncIterable<ClaudeEvent> {
   for await (const e of source) {
-    if (e.type === 'denied') { into.push(...e.paths); continue; }
+    if (e.type === 'denied') { into.push(...e.denials); continue; }
     yield e;
   }
 }

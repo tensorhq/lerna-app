@@ -1,3 +1,6 @@
+/** One refused read: Read's `file_path` (a file), or Grep's/Glob's `path` (usually a folder). */
+export type Denial = { tool: 'Read' | 'Grep' | 'Glob'; path: string };
+
 export type ClaudeErrorKind = 'not_installed' | 'logged_out' | 'rate_limited' | 'session_missing' | 'failed';
 export type ClaudeEvent =
   | { type: 'session'; sessionId: string }
@@ -7,8 +10,8 @@ export type ClaudeEvent =
    * (see the lesson service).
    */
   | { type: 'done'; sessionId: string; text: string; denied?: string[] }
-  /** Paths of Read/Grep/Glob calls the permission rules refused (from the `result` line), as Claude asked for them. */
-  | { type: 'denied'; paths: string[] }
+  /** Read/Grep/Glob calls the permission rules refused (from the `result` line): tool and path as Claude asked. */
+  | { type: 'denied'; denials: Denial[] }
   /** A file an Edit/Write call changed (the call succeeded). Only with an `edits` map (see parseLine). */
   | { type: 'file_changed'; path: string }
   | { type: 'error'; error: ClaudeErrorKind; message: string };
@@ -28,13 +31,13 @@ const READ_TOOLS = new Set(['Read', 'Grep', 'Glob']);
  * tests/claude/denials.real.test.ts) are `{ tool_name, tool_use_id, tool_input }`; Read's input names a
  * `file_path`, Grep's and Glob's a `path`.
  */
-function deniedPaths(denials: unknown): string[] {
+function deniedReads(denials: unknown): Denial[] {
   if (!Array.isArray(denials)) return [];
-  const out: string[] = [];
+  const out: Denial[] = [];
   for (const d of denials) {
     if (!d || !READ_TOOLS.has(d.tool_name)) continue;
     const p = d.tool_input?.file_path ?? d.tool_input?.path;
-    if (typeof p === 'string' && p) out.push(p);
+    if (typeof p === 'string' && p) out.push({ tool: d.tool_name, path: p });
   }
   return out;
 }
@@ -88,8 +91,8 @@ export function parseLine(line: string, edits?: Map<string, string>): ClaudeEven
     const done: ClaudeEvent = { type: 'done', sessionId: String(j.session_id ?? ''), text: String(j.result ?? '') };
     // Only with a successful result, and before done (nothing after done is passed on). An error result
     // stays alone: a missing session must be the first thing runWithSession sees.
-    const paths = deniedPaths(j.permission_denials);
-    return paths.length ? [{ type: 'denied', paths }, done] : [done];
+    const denials = deniedReads(j.permission_denials);
+    return denials.length ? [{ type: 'denied', denials }, done] : [done];
   }
   return [];
 }

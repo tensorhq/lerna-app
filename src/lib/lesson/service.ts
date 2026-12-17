@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Repo } from '@/lib/db/repo';
 import type { ClaudeRunner } from '@/lib/claude/runner';
-import type { ClaudeEvent } from '@/lib/claude/stream';
+import type { ClaudeEvent, Denial } from '@/lib/claude/stream';
 import { collectChanges, collectDenied, runWithSession } from '@/lib/claude/session';
 import { isSecretPath, type RunOpts } from '@/lib/claude/args';
 import { PAPER_MAX_STEPS, PAPER_SYSTEM, REPO_SYSTEM, TEACHER_SYSTEM, foldersNote, lessonContext, outlineAgainPrompt, outlinePrompt, paperOutlineAgainPrompt, paperStartPrompt, repoOutlineAgainPrompt, repoStartPrompt } from '@/lib/teacher/prompts';
@@ -80,16 +80,24 @@ export async function runSetup(repo: Repo, lessonId: string, folders: Folder[], 
 
 /**
  * The refused paths a reader may be offered to allow: absolute ones, each once, never a secret (they'd be
- * refused anyway), and only those that exist on the machine the run used.
+ * refused anyway), and only those `canOffer` accepts (see the lesson service's deps).
  */
-export function offerablePaths(paths: string[], exists: (p: string) => boolean): string[] {
+export function offerablePaths(denials: Denial[], canOffer: (d: Denial) => boolean): string[] {
   const out: string[] = [];
-  for (const p of paths) {
+  for (const d of denials) {
+    const p = d.path;
     if (!path.isAbsolute(p) || out.includes(p) || isSecretPath(p)) continue;
-    if (exists(p)) out.push(p);
+    if (canOffer(d)) out.push(p);
   }
   return out;
 }
+
+/**
+ * Which refused reads may be offered, by where the run was. Locally: what exists on this Mac. Over SSH
+ * (Ruling R10): only a refused Grep/Glob `path`, a folder that Allow attaches through the usual folder checks
+ * on the server; never a Read, whose server file Allow can't add (it would read this Mac's path, or fail).
+ */
+export const refusedReadOffer = (ssh: boolean) => (d: Denial): boolean => (ssh ? d.tool !== 'Read' : fs.existsSync(d.path));
 
 type PaperText = { source: string | null; pages: string[] };
 
@@ -108,11 +116,11 @@ export function createLessonService(deps: {
   paperText?: (paperId: string) => PaperText | null;
   /** The "I added …" line for the next turn and the last note it covers (the files service). */
   takeNoteLine?: (lessonId: string) => { line: string; upTo: number } | null;
-  /** Whether a path exists on the machine runs use now (local: the disk; SSH: not checked, so true). */
-  pathExists?: (p: string) => boolean;
+  /** Whether a refused read may be offered to the reader (see refusedReadOffer); default: as for local runs. */
+  canOffer?: (d: Denial) => boolean;
 } & LessonFilesDeps) {
   const { repo, runner, onTurn, onTurnDone } = deps;
-  const pathExists = deps.pathExists ?? ((p: string) => fs.existsSync(p));
+  const canOffer = deps.canOffer ?? refusedReadOffer(false);
   const paperText = deps.paperText ?? readPaperText;
   const running = new Map<string, true>();
 
@@ -239,7 +247,7 @@ export function createLessonService(deps: {
         else repo.addMessage(lessonId, 'user', text, sentContent);
         if (fileNote) repo.clearFileNotes(lessonId, fileNote.upTo);
         const changed: string[] = [];
-        const denied: string[] = [];
+        const denied: Denial[] = [];
         const source = collectChanges(collectDenied((async function* () {
           const { system, dirs } = await runSetup(repo, lessonId, folders, deps);
           // Read after runSetup: preparing the files may have dropped the session.
@@ -277,7 +285,7 @@ export function createLessonService(deps: {
           // markReported only clears a run whose ran_at is unchanged, so a run that finished during the turn stays unreported.
           for (const r of runs.reported) repo.markReported(r.messageId, r.index, r.ranAt);
           try { onTurnDone?.(lessonId); } catch (err) { console.error('[lesson] onTurnDone failed', err); }
-          return { ...done, text: shown, denied: offerablePaths(denied, pathExists) };
+          return { ...done, text: shown, denied: offerablePaths(denied, canOffer) };
         }, release);
       } catch (err) {
         release();

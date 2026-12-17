@@ -85,7 +85,7 @@ describe('permission denials', () => {
 
   it('result with permission_denials → denied (Read/Grep/Glob paths) before done', () =>
     expect(parseLine(line({ permission_denials: denials }))).toEqual([
-      { type: 'denied', paths: ['/x/outside/outside.txt', '/x/outside', '/x/glob'] },
+      { type: 'denied', denials: [{ tool: 'Read', path: '/x/outside/outside.txt' }, { tool: 'Grep', path: '/x/outside' }, { tool: 'Glob', path: '/x/glob' }] },
       { type: 'done', sessionId: SID, text: 'ok' },
     ]));
   it('empty or only other tools → just done', () => {

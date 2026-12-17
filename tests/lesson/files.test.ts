@@ -6,8 +6,8 @@ import { openDb } from '@/lib/db/db';
 import { createRepo, type Repo } from '@/lib/db/repo';
 import type { ClaudeRunner } from '@/lib/claude/runner';
 import type { RunOpts } from '@/lib/claude/args';
-import type { ClaudeEvent } from '@/lib/claude/stream';
-import { createLessonService } from '@/lib/lesson/service';
+import type { ClaudeEvent, Denial } from '@/lib/claude/stream';
+import { createLessonService, offerablePaths, refusedReadOffer } from '@/lib/lesson/service';
 import { createSideService } from '@/lib/side/service';
 import { createFilesService, type FilesService } from '@/lib/files/service';
 import { localFilesHost } from '@/lib/files/host';
@@ -43,7 +43,7 @@ afterEach(() => {
 
 const filesDir = (lessonId: string) => path.join(process.env.LERNA_HOME!, 'lessons', lessonId, 'files');
 
-function lessons(runner: ClaudeRunner, over: { pathExists?: (p: string) => boolean } = {}) {
+function lessons(runner: ClaudeRunner, over: { canOffer?: (d: Denial) => boolean } = {}) {
   return createLessonService({
     repo, runner,
     prepareFiles: (id) => files.prepare(id),
@@ -155,7 +155,12 @@ describe('lesson turns and lesson files', () => {
 });
 
 describe('denied paths on the turn', () => {
-  const withDenials = (paths: string[]): ClaudeEvent[] => [{ type: 'session', sessionId: 'S2' }, { type: 'text', delta: 'ok' }, { type: 'denied', paths }, { type: 'done', sessionId: 'S2', text: 'ok' }];
+  const reads = (paths: string[]): Denial[] => paths.map((p) => ({ tool: 'Read', path: p }));
+  const withDenials = (paths: string[] | Denial[]): ClaudeEvent[] => [
+    { type: 'session', sessionId: 'S2' }, { type: 'text', delta: 'ok' },
+    { type: 'denied', denials: paths.map((p) => (typeof p === 'string' ? { tool: 'Read' as const, path: p } : p)) },
+    { type: 'done', sessionId: 'S2', text: 'ok' },
+  ];
 
   it('the final event carries the absolute, existing, non-secret paths, each once', async () => {
     const real = path.join(tmp, 'x.txt');
@@ -169,12 +174,26 @@ describe('denied paths on the turn', () => {
   });
 
   it('several denied events are merged; none gives an empty list', async () => {
-    const r = recorder((_, n) => (n === 1 ? doneEv(OUTLINE, 'S1') : n === 2 ? [{ type: 'denied', paths: ['/a'] }, ...withDenials(['/b'])] : doneEv('ok', 'S3')));
-    const svc = lessons(r.runner, { pathExists: () => true });
+    const r = recorder((_, n) => (n === 1 ? doneEv(OUTLINE, 'S1') : n === 2 ? [{ type: 'denied', denials: reads(['/a']) }, ...withDenials(['/b'])] : doneEv('ok', 'S3')));
+    const svc = lessons(r.runner, { canOffer: () => true });
     const { lesson, events } = svc.startLesson('topic');
     await collect(events);
     expect((await collect(svc.sendTurn(lesson.id, 'hello'))).at(-1)).toMatchObject({ type: 'done', denied: ['/a', '/b'] });
     expect((await collect(svc.sendTurn(lesson.id, 'again'))).at(-1)).toMatchObject({ type: 'done', denied: [] });
+  });
+});
+
+describe('which refused reads are offered', () => {
+  const denials = (): Denial[] => [
+    { tool: 'Read', path: '/srv/notes.txt' }, { tool: 'Grep', path: '/srv/proj' }, { tool: 'Glob', path: '/srv/data' },
+    { tool: 'Read', path: path.join(tmp, 'x.txt') }, { tool: 'Grep', path: path.join(tmp, 'gone') },
+  ];
+  it('over SSH, only Grep/Glob paths (folders Allow can attach on the server), never a Read', () => {
+    expect(offerablePaths(denials(), refusedReadOffer(true))).toEqual(['/srv/proj', '/srv/data', path.join(tmp, 'gone')]);
+  });
+  it('locally, whatever exists on this Mac', () => {
+    fs.writeFileSync(path.join(tmp, 'x.txt'), 'x');
+    expect(offerablePaths(denials(), refusedReadOffer(false))).toEqual([path.join(tmp, 'x.txt')]);
   });
 });
 

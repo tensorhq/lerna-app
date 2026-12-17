@@ -1,10 +1,9 @@
 import { openDb } from '@/lib/db/db';
 import { createRepo } from '@/lib/db/repo';
 import crypto from 'node:crypto';
-import fs from 'node:fs';
 import { createCliRunner, type ClaudeRunner } from '@/lib/claude/runner';
 import { localTransport, sshTransport } from '@/lib/claude/transport';
-import { createLessonService } from '@/lib/lesson/service';
+import { createLessonService, refusedReadOffer } from '@/lib/lesson/service';
 import { createSideService } from '@/lib/side/service';
 import { createNotesService } from '@/lib/notes/service';
 import { lockRefusal, serverLock } from '@/lib/lock';
@@ -52,9 +51,8 @@ function build() {
     runner,
     ...filesDeps,
     takeNoteLine: (lessonId) => files.takeNoteLine(lessonId),
-    // A refused path is offered only if it exists where the run was. Over SSH that isn't checked here:
-    // Allow runs the usual folder checks on the server.
-    pathExists: (p) => ssh() || fs.existsSync(p),
+    // Local: refused paths that exist here. SSH: only refused Grep/Glob folders (see refusedReadOffer).
+    canOffer: (d) => refusedReadOffer(ssh())(d),
     onTurn: (lessonId) => side.ensureGists(lessonId),
     paperText: readPaperText,
     onTurnDone: (lessonId) => {
