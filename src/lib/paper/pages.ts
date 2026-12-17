@@ -11,16 +11,21 @@ function loadWorker(): Promise<void> {
   }));
 }
 
-/** The text of each page of a PDF, in page order (the rule for pages.json: see joinTextItems). */
-export async function extractPages(pdf: Uint8Array): Promise<string[]> {
+/** Opens a PDF in pdf.js (Node). The caller destroys the returned task. */
+export async function openPdf(pdf: Uint8Array) {
   await loadWorker();
-  const task = pdfjs.getDocument({
+  return pdfjs.getDocument({
     data: new Uint8Array(pdf), // pdf.js takes ownership of the buffer it is given
     disableFontFace: true,
     useSystemFonts: false,
     isEvalSupported: false,
     verbosity: 0,
   } as Parameters<typeof pdfjs.getDocument>[0]); // isEvalSupported is accepted but missing from the types
+}
+
+/** The text of each page of a PDF, in page order (the rule for pages.json: see joinTextItems). */
+export async function extractPages(pdf: Uint8Array): Promise<string[]> {
+  const task = await openPdf(pdf);
   const doc = await task.promise;
   try {
     const pages: string[] = [];

@@ -15,6 +15,7 @@ import { machineFor } from '@/lib/run/machine';
 import { createRunService, runTimeoutMs } from '@/lib/run/service';
 import { paperDir, readPaperText } from '@/lib/paper/store';
 import { createPaperFetcher } from '@/lib/paper/fetch';
+import { createLocalPapers } from '@/lib/paper/local';
 import { createRepoService } from '@/lib/repo/service';
 import { githubApi } from '@/lib/repo/meta';
 import { localHost, sshHost } from '@/lib/repo/host';
@@ -63,6 +64,7 @@ function build() {
   });
   notes.resumeRecent();
   const papers = createPaperFetcher({ repo });
+  const localPapers = createLocalPapers({ repo });
   const repos = createRepoService({
     db: repo,
     api: githubApi({ ghSetting: repo.getSetting('gh_path') }),
@@ -83,7 +85,7 @@ function build() {
     // Same rule as the folders route: a turn or a side answer running.
     isBusy: (id) => lessons.isBusy(id) || repo.listSideQuestions(id).some((q) => q.status === 'answering'),
   });
-  return { repo, runner, lessons, side, notes, envs, runs, papers, repos, files };
+  return { repo, runner, lessons, side, notes, envs, runs, papers, localPapers, repos, files };
 }
 
 // One session pool per process (it registers onShutdown; HMR must not create more). Its start goes to the

@@ -5,6 +5,8 @@ import path from 'node:path';
 import { openDb } from '@/lib/db/db';
 import { createRepo } from '@/lib/db/repo';
 import { PaperError } from '@/lib/paper/fetch';
+import { createLocalPapers } from '@/lib/paper/local';
+import { makePdf } from '../paper/makePdf';
 import { writePaper } from '@/lib/paper/store';
 import { POST } from '@/app/api/papers/route';
 import { GET as getPaper } from '@/app/api/papers/[pid]/route';
@@ -32,6 +34,7 @@ beforeEach(() => {
   writePaper(paper.id, { pdf: new Uint8Array(pdfBytes), source: null, meta, pages: ['one', 'two'] });
   g.__lerna = {
     repo,
+    localPapers: createLocalPapers({ repo, home }),
     papers: { get: async (ref: string) => {
       if (ref === 'bad') throw new PaperError('bad-ref', 'That doesn’t look like an arXiv link or ID.');
       if (ref === 'down') throw new PaperError('offline', 'Couldn’t reach arXiv. Check your connection and try again.');
@@ -74,6 +77,35 @@ describe('POST /api/papers', () => {
       expect((await res.json()).code).toBe('bad-ref');
     }
     expect((await POST(new Request('http://x', { method: 'POST', body: 'nope' }))).status).toBe(400);
+  });
+});
+
+describe('POST /api/papers from a PDF', () => {
+  const pdf = makePdf([{ text: 'A Study of Kernels', size: 24, y: 700 }, { text: 'Body text.', size: 11, y: 600 }]);
+  it('opens a path, and the paper is then served by its id', async () => {
+    fs.writeFileSync(path.join(home, 'k.pdf'), pdf);
+    const res = await POST(post({ path: path.join(home, 'k.pdf') }));
+    expect(res.status).toBe(200);
+    const p = await res.json();
+    expect(p).toMatchObject({ origin: 'file', fileName: 'k.pdf', title: 'A Study of Kernels' });
+    expect((await getPaper(new Request('http://x'), ctx(p.id))).status).toBe(200);
+    expect((await getPdf(new Request('http://x'), ctx(p.id))).status).toBe(200);
+  });
+  it('opens an upload', async () => {
+    const res = await POST(post({ upload: { name: 'u.pdf', data: Buffer.from(pdf).toString('base64') } }));
+    expect(res.status).toBe(200);
+    expect((await res.json()).fileName).toBe('u.pdf');
+  });
+  it('400 for something that is not a PDF', async () => {
+    fs.writeFileSync(path.join(home, 'n.pdf'), 'hello');
+    const res = await POST(post({ path: path.join(home, 'n.pdf') }));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'That isn’t a PDF.', code: 'bad-ref' });
+  });
+  it('400 too-large with the usual message', async () => {
+    const res = await POST(post({ upload: { name: 'big.pdf', data: 'A'.repeat(70_000_000) } }));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'That PDF is over 50 MB, too large to open.', code: 'too-large' });
   });
 });
 

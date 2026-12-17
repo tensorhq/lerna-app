@@ -146,6 +146,7 @@ export function paperBlock(paper: Paper, text: { source: string | null; pages: s
   const lines = [
     `<paper id="${paper.id}" source="${latex ? 'latex' : 'pdf-text'}">`,
     citation(paper),
+    ...(paper.origin === 'file' ? [`This is a PDF the student added (${paper.fileName ?? 'a file'}), not a published preprint; do not claim a source or link for it.`] : []),
     ...(latex ? [] : [PDF_TEXT_NOTE]),
     body,
     ...notes.map((n) => `[${n}]`),

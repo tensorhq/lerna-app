@@ -16,3 +16,13 @@ describe('citation', () => {
       .toBe('Smith, Lee and Kim (2024). T. arXiv:2401.00001v1.');
   });
 });
+
+describe('citation for a file paper', () => {
+  const f = { published: '2019', title: 'Kernel Methods.', arxivId: '', version: 0, origin: 'file' as const, fileName: 'k.pdf', fetchedAt: Date.UTC(2026, 11, 16, 5) };
+  it('names the file and the day it was added, with no arXiv text', () => {
+    expect(citation({ ...f, authors: ['Ada Lovelace', 'Alan Turing'] })).toBe('Kernel Methods. Lovelace and Turing. k.pdf, added 2026-12-16.');
+  });
+  it('leaves out the authors part when there are none', () => {
+    expect(citation({ ...f, authors: [] })).toBe('Kernel Methods. k.pdf, added 2026-12-16.');
+  });
+});

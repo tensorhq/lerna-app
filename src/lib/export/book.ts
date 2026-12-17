@@ -109,7 +109,7 @@ function chapterTex(c: BookChapterInput, opts: BuildOpts): string {
     out.push(
       `\\typeout{LERNA-SECTION ${key}}`,
       `\\section*{${glanceTitle(c.source.kind)}}`,
-      `\\href{${escapeUrl(c.source.url)}}{${escapeLatex(c.source.citation)}}`,
+      c.source.url ? `\\href{${escapeUrl(c.source.url)}}{${escapeLatex(c.source.citation)}}` : escapeLatex(c.source.citation),
       '',
     );
     if (c.source.glance.trim()) out.push(mdToLatex(c.source.glance, { margins: {}, mathAsText: opts.asText?.has(key) }), '');

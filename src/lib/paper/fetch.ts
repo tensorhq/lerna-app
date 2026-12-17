@@ -15,7 +15,7 @@ export class PaperError extends Error {
   }
 }
 
-const MSG = {
+export const MSG = {
   badRef: 'That doesn’t look like an arXiv link or ID.',
   notFound: 'arXiv has no paper with that ID.',
   withdrawn: 'That paper was withdrawn on arXiv.',
@@ -25,7 +25,7 @@ const MSG = {
 };
 
 const TIMEOUT_MS = 60_000;
-const MAX_PDF_BYTES = 52_428_800;
+export const MAX_PDF_BYTES = 52_428_800;
 
 type Deps = { repo: Repo; fetch?: typeof fetch; timeoutMs?: number; maxPdfBytes?: number };
 
