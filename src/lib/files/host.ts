@@ -20,6 +20,11 @@ export type FilesHost = {
   removeTemps(lessonId: string): Promise<void>;
 };
 
+// Where the files folder lives, on both machines: `lessons/<lessonId>/files` inside the lesson's own folder
+// (LERNA_HOME on this Mac, ~/.lerna-remote/<installId> on the server), which is also the folder code runs
+// use when no project folder is set. That is on purpose: code run there may read the files (and can write
+// into the folder too); on the server, prepare() prunes names that aren't lesson files before each run,
+// and Claude's access stays read-only either way.
 const TMP = '.tmp-';
 const LIST_MARK = 'LERNA-FILES-LIST';
 
