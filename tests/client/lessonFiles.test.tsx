@@ -127,6 +127,34 @@ describe('paths in a message', () => {
     expect(turns().map((c) => c.body)).toEqual([{ text: 'What is attention?' }]);
   });
 
+  it('the path check gives up after 25 s: nothing is asked and the message sends', async () => {
+    await mount();
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    const fetchMock = vi.mocked(fetch);
+    fetchMock.mockImplementation(async (url, init) => {
+      if (String(url).endsWith('/files/check')) {
+        return new Promise<Response>((_, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('timed out', 'TimeoutError'))));
+      }
+      return route(String(url), init);
+    });
+    const ac = new AbortController();
+    timeout.mockReturnValue(ac.signal);
+    await act(async () => {
+      const ta = textarea();
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(ta, 'Look at /srv/x');
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => { host.querySelector<HTMLFormElement>('form.composer')!.requestSubmit(); });
+    await flush();
+    expect(timeout).toHaveBeenCalledWith(25_000);
+    expect(turns()).toHaveLength(0);
+    await act(async () => { ac.abort(); });
+    await flush();
+    expect(turns().map((c) => c.body)).toEqual([{ text: 'Look at /srv/x' }]);
+    expect(host.querySelector('.access-bar')).toBeNull();
+    timeout.mockRestore();
+  });
+
   it('holds the message behind the bar and sends only after a choice', async () => {
     server.ask = [{ path: '~/Desktop/model.py', kind: 'file' }];
     await mount();
@@ -218,6 +246,15 @@ describe('paths Lerna tried to open', () => {
     await click('Not now');
     expect(host.querySelector('.access-bar')).toBeNull();
     expect(posts()).toHaveLength(0);
+  });
+
+  it('offers and Allow sends at most 20 paths (the most one add takes)', async () => {
+    server.denied = Array.from({ length: 25 }, (_, i) => `/srv/d${i}`);
+    await mount();
+    await send('Go on');
+    expect(host.querySelectorAll('.access-bar li')).toHaveLength(20);
+    await click('Allow all');
+    expect(posts().map((c) => c.body)).toEqual([{ paths: server.denied.slice(0, 20) }]);
   });
 
   it('shows no bar when only the disk or home was tried', async () => {

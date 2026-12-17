@@ -41,6 +41,9 @@ export type AskPath = { path: string; kind: 'file' | 'folder' };
 
 const json = { 'Content-Type': 'application/json' };
 
+/** How long a message waits on the path check before it sends without asking. */
+const CHECK_TIMEOUT_MS = 25_000;
+
 export function useLesson(id: string) {
   const [data, setData] = useState<LessonData | null>(null);
   const [notFound, setNotFound] = useState(false);
@@ -250,7 +253,11 @@ export function useLesson(id: string) {
   /** Paths in `text` Lerna can't read yet; none when the check fails (the message just sends). */
   const checkPaths = useCallback(async (text: string): Promise<AskPath[]> => {
     try {
-      const res = await fetch(`/api/lessons/${id}/files/check`, { method: 'POST', headers: json, body: JSON.stringify({ text }) });
+      // Over SSH the check runs one ssh command; a server that hangs mustn't hold the message: on timeout
+      // nothing is asked and the message sends.
+      const res = await fetch(`/api/lessons/${id}/files/check`, {
+        method: 'POST', headers: json, body: JSON.stringify({ text }), signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
+      });
       if (!res.ok) return [];
       const body = await res.json();
       return Array.isArray(body?.ask) ? (body.ask as AskPath[]) : [];

@@ -17,6 +17,9 @@ function homeOrAbove(p: string): boolean {
   return parts[0] === 'root' && parts.length === 1;
 }
 
+/** The most paths one files POST takes (the route refuses more). */
+const MAX_OFFERED = 20;
+
 /**
  * The bar above the composer asking before Lerna gets access to paths: `send` for paths in the reader's
  * held message (Allow / Send without), `denied` for paths Lerna tried to open in its reply (Allow / Not now).
@@ -130,8 +133,9 @@ export function useAccessAsk(lessonId: string, L: LessonState) {
     h.resolve(false);
   }, [lessonId]);
 
-  // Paths Lerna was refused: one bar per turn; a new turn (new list) starts it over.
-  const offered = deniedPaths.filter((p) => !homeOrAbove(p));
+  // Paths Lerna was refused: one bar per turn; a new turn (new list) starts it over. At most 20, the most
+  // one add takes (what the bar shows is what Allow sends).
+  const offered = deniedPaths.filter((p) => !homeOrAbove(p)).slice(0, MAX_OFFERED);
   const [denied, setDenied] = useState<{ for: string[]; adding: boolean; errors: AddError[] } | null>(null);
   const deniedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(deniedTimer.current), [deniedPaths]);
