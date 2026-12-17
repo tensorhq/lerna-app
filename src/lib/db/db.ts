@@ -208,6 +208,8 @@ CREATE TABLE IF NOT EXISTS lesson_file_notes (lesson_id TEXT NOT NULL REFERENCES
   };
   addColumn('papers', 'origin', "TEXT NOT NULL DEFAULT 'arxiv'");
   addColumn('papers', 'file_name', 'TEXT');
+  // Set when the lesson's files folder appears or goes away; the next run drops the Claude sessions.
+  addColumn('lessons', 'files_stale', 'INTEGER NOT NULL DEFAULT 0');
 }
 
 function migrateV7(db: Db) {

@@ -420,6 +420,14 @@ export function createRepo(db: Db) {
       })();
       return { ...f, addedAt };
     },
+    /** Notes that the lesson's files folder appeared or went away: sessions are dropped before the next run. */
+    markFilesStale(lessonId: string): void {
+      db.prepare('UPDATE lessons SET files_stale = 1 WHERE id = ?').run(lessonId);
+    },
+    /** Whether markFilesStale was called since the last take; clears it. */
+    takeFilesStale(lessonId: string): boolean {
+      return db.prepare('UPDATE lessons SET files_stale = 0 WHERE id = ? AND files_stale = 1').run(lessonId).changes > 0;
+    },
     listLessonFiles(lessonId: string): LessonFile[] {
       return (db.prepare('SELECT * FROM lesson_files WHERE lesson_id = ? ORDER BY added_at, rowid').all(lessonId) as Row[]).map(lessonFileOf);
     },

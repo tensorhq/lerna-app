@@ -20,7 +20,8 @@ describe('migration v10', () => {
       url: 'u', hasSource: false, pages: 1, fetchedAt: 1, origin: 'arxiv', fileName: null };
     repo.putPaper(p);
     db.exec(`DROP TABLE lesson_files; DROP TABLE lesson_file_notes;
-      ALTER TABLE papers DROP COLUMN origin; ALTER TABLE papers DROP COLUMN file_name;`);
+      ALTER TABLE papers DROP COLUMN origin; ALTER TABLE papers DROP COLUMN file_name;
+      ALTER TABLE lessons DROP COLUMN files_stale;`);
     db.pragma('user_version = 9');
     db.close();
     const again = openDb(f);
@@ -28,8 +29,13 @@ describe('migration v10', () => {
     const cols = (t: string) => (again.prepare(`SELECT name FROM pragma_table_info('${t}')`).all() as { name: string }[]).map((c) => c.name);
     expect(cols('lesson_files')).toEqual(['lesson_id', 'name', 'size', 'kind', 'sha256', 'source_path', 'added_at', 'machines']);
     expect(cols('lesson_file_notes')).toEqual(['lesson_id', 'seq', 'action', 'name']);
+    expect(cols('lessons')).toContain('files_stale');
     const r = createRepo(again);
     expect(r.getPaper('1.1v1')).toEqual(p);
+    expect(r.takeFilesStale(l.id)).toBe(false);
+    r.markFilesStale(l.id);
+    expect(r.takeFilesStale(l.id)).toBe(true);
+    expect(r.takeFilesStale(l.id)).toBe(false);
     expect(r.getLesson(l.id)!.title).toBe('X');
     again.close();
   });

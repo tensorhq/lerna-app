@@ -232,11 +232,11 @@ describe('needsAsking', () => {
     fs.mkdirSync(path.join(home, 'notes'));
     const s = service();
     const text = `see ${home.replace(/ /g, '\\ ')}/My\\ Paper.pdf and '~/notes' and ~/missing.txt and and/or 1/2`;
-    expect(s.needsAsking(lessonId, text)).toEqual([
+    expect(await s.needsAsking(lessonId, text)).toEqual([
       { path: `${home}/My\\ Paper.pdf`, kind: 'file' },
       { path: "'~/notes'", kind: 'folder' },
     ]);
-    expect(s.needsAsking(lessonId, `file://${encodeURI(home)}/My%20Paper.pdf`)).toEqual([
+    expect(await s.needsAsking(lessonId, `file://${encodeURI(home)}/My%20Paper.pdf`)).toEqual([
       { path: `file://${encodeURI(home)}/My%20Paper.pdf`, kind: 'file' },
     ]);
   });
@@ -249,20 +249,48 @@ describe('needsAsking', () => {
     repo.addFolder(lessonId, dir, false);
     const s = service();
     await s.allow(lessonId, ['~/b.txt']);
-    expect(s.needsAsking(lessonId, '~/proj/a.py ~/proj ~/b.txt ~/c.txt')).toEqual([{ path: '~/c.txt', kind: 'file' }]);
+    expect(await s.needsAsking(lessonId, '~/proj/a.py ~/proj ~/b.txt ~/c.txt')).toEqual([{ path: '~/c.txt', kind: 'file' }]);
   });
 
-  it('with SSH, asks about a path missing on this Mac as a possible server folder', () => {
+  it('with SSH, asks about a path missing on this Mac as a possible server folder', async () => {
     write('a.txt', 'a');
     repo.setSetting('claude_transport', 'ssh');
     repo.setSetting('ssh_host', 'box');
     repo.setSetting('install_id', 'i');
     repo.addFolder(lessonId, '/srv/data', false);
     const s = service({ runHost: fakeServer(), config: { transport: 'ssh', host: 'box', installId: 'i' } });
-    expect(s.needsAsking(lessonId, '~/a.txt /srv/code/x /srv/data/y.csv')).toEqual([
+    expect(await s.needsAsking(lessonId, '~/a.txt /srv/code/x /srv/data/y.csv')).toEqual([
       { path: '~/a.txt', kind: 'file' },
       { path: '/srv/code/x', kind: 'folder' },
     ]);
+  });
+});
+
+describe('with SSH and a folder attached in the server home', () => {
+  const sshSetup = () => {
+    repo.setSetting('claude_transport', 'ssh');
+    repo.setSetting('ssh_host', 'box');
+    repo.setSetting('install_id', 'i');
+    repo.addFolder(lessonId, '/home/u/proj', false);
+    const server = fakeServer();
+    server.dir = async (id) => `/home/u/.lerna-remote/i/lessons/${id}/files`;
+    return server;
+  };
+
+  it('does not ask about ~/ paths inside it (the server home comes from the files folder)', async () => {
+    const s = service({ runHost: sshSetup(), config: { transport: 'ssh', host: 'box', installId: 'i' } });
+    expect(await s.needsAsking(lessonId, '~/proj/x and ~/proj and ~/other')).toEqual([{ path: '~/other', kind: 'folder' }]);
+  });
+
+  it('does not attach a folder inside it again', async () => {
+    const server = sshSetup();
+    const run: RemoteRun = async () => ({ code: 0, stdout: '/home/u/proj/x\n/home/u\n', stderr: '' });
+    const s = service({ runHost: server, config: { transport: 'ssh', host: 'box', installId: 'i' }, remoteRun: run });
+    repo.updateLesson(lessonId, { claudeSessionId: 'sess' });
+    const r = await s.allow(lessonId, ['~/proj/x']);
+    expect(r.errors).toEqual([]);
+    expect(repo.listFolders(lessonId).map((f) => f.path)).toEqual(['/home/u/proj']);
+    expect(repo.getLesson(lessonId)!.claudeSessionId).toBe('sess');
   });
 });
 
@@ -285,7 +313,7 @@ describe('remove', () => {
 
 describe('prepare', () => {
   it('is empty for a lesson with no files', async () => {
-    expect(await service().prepare(lessonId)).toEqual({ readDir: null, system: '' });
+    expect(await service().prepare(lessonId)).toEqual({ readDir: null, system: '', sessionsDropped: false });
   });
 
   it('lists the files on this Mac for local runs', async () => {
@@ -294,6 +322,7 @@ describe('prepare', () => {
     const dir = fs.realpathSync(filesDir());
     expect(await s.prepare(lessonId)).toEqual({
       readDir: dir,
+      sessionsDropped: true,
       system: `\n\n<lesson-files>\nThe reader added these files to the lesson; read them when relevant:\n${dir}/a.pdf (pdf, ${PDF.length} bytes)\n</lesson-files>`,
     });
   });
@@ -351,17 +380,36 @@ describe('sessions', () => {
   };
   const sessions = (qid: string) => [repo.getLesson(lessonId)!.claudeSessionId, repo.listSideQuestions(lessonId).find((q) => q.id === qid)!.claudeSessionId];
 
-  it('are dropped when the first file arrives and when the last one goes, not in between', async () => {
+  it('are dropped by the prepare after the first file arrives and after the last one goes, not in between', async () => {
     const s = service();
     let qid = withSessions();
     await s.addUploads(lessonId, [{ name: 'a.txt', data: b64('a') }]);
+    expect(sessions(qid)).toEqual(['sess', 'side']);
+    expect((await s.prepare(lessonId)).sessionsDropped).toBe(true);
     expect(sessions(qid)).toEqual([null, null]);
     qid = withSessions();
     await s.addUploads(lessonId, [{ name: 'b.txt', data: b64('b') }]);
     await s.remove(lessonId, 'a.txt');
+    expect((await s.prepare(lessonId)).sessionsDropped).toBe(false);
     expect(sessions(qid)).toEqual(['sess', 'side']);
     await s.remove(lessonId, 'b.txt');
+    expect(sessions(qid)).toEqual(['sess', 'side']);
+    expect(await s.prepare(lessonId)).toEqual({ readDir: null, system: '', sessionsDropped: true });
     expect(sessions(qid)).toEqual([null, null]);
+  });
+
+  it('a first file added while a turn runs only marks the lesson; the next prepare drops the sessions', async () => {
+    const s = service({ isBusy: () => true });
+    const qid = withSessions();
+    await s.addUploads(lessonId, [{ name: 'a.txt', data: b64('a') }]);
+    expect(sessions(qid)).toEqual(['sess', 'side']);
+    expect(repo.takeFilesStale(lessonId)).toBe(true);
+    repo.markFilesStale(lessonId);
+    // The running turn ends and stores its session id; the drop still happens before the next run.
+    repo.updateLesson(lessonId, { claudeSessionId: 'sess2' });
+    expect((await s.prepare(lessonId)).sessionsDropped).toBe(true);
+    expect(sessions(qid)).toEqual([null, null]);
+    expect(repo.takeFilesStale(lessonId)).toBe(false);
   });
 
   it('are dropped when a folder is attached, not when it was already there', async () => {

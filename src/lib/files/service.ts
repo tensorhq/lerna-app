@@ -112,8 +112,9 @@ export function createFilesService(deps: {
       await local.remove(lessonId, name).catch(() => {});
       throw err;
     }
-    // The first file brings the files folder into the runs' read-only folders: sessions get rebuilt.
-    if (!existing.length) repo.dropSessions(lessonId);
+    // The first file brings the files folder into the runs' read-only folders: the next prepare() drops
+    // the sessions (not now: a running turn would write its session id back over the drop).
+    if (!existing.length) repo.markFilesStale(lessonId);
     const run = deps.runHost();
     if (run.machine === local.machine) return;
     try {
@@ -132,10 +133,30 @@ export function createFilesService(deps: {
     const [checked] = await checkFolders([{ path: p, writable: false }], deps.config(), deps.remoteRun);
     busy(); // the check may have taken a while over SSH
     const folders = repo.listFolders(lessonId);
-    if (folders.some((f) => f.path === checked.path)) return; // already attached: keep it as it is
+    // Already attached, or inside a folder Claude can read now: nothing to add (keep it as it is).
+    if (folders.some((f) => f.path === checked.path)) return;
+    if (repo.usableFolders(lessonId).some((f) => within(checked.path, f.path))) return;
     if (folders.length >= MAX_FOLDERS) throw new FolderError(`A lesson can have at most ${MAX_FOLDERS} folders`);
     repo.addFolder(lessonId, checked.path, false);
     repo.dropSessions(lessonId); // the runs' folder list changed, as with replaceFolders
+  }
+
+  // The server's home folder (real path), per machine: the part of a files folder before /.lerna-remote/.
+  const serverHomes = new Map<string, string>();
+  function rememberHome(machine: string, filesDir: string) {
+    const at = filesDir.indexOf('/.lerna-remote/');
+    if (machine !== local.machine && at > 0) serverHomes.set(machine, filesDir.slice(0, at));
+  }
+  async function serverHome(lessonId: string): Promise<string | null> {
+    const run = deps.runHost();
+    if (!serverHomes.has(run.machine)) {
+      try {
+        rememberHome(run.machine, await run.dir(lessonId));
+      } catch (err) {
+        console.error("[files] couldn't find the server's home folder", err);
+      }
+    }
+    return serverHomes.get(run.machine) ?? null;
   }
 
   /** The path as written, made absolute for the server: quotes, escapes and file:// undone, `~` kept. */
@@ -230,8 +251,8 @@ export function createFilesService(deps: {
     remove(lessonId: string, name: string): Promise<void> {
       return serial(lessonId, async () => {
         if (!repo.removeLessonFile(lessonId, name)) return;
-        // The last file takes the files folder out of the runs' read-only folders: sessions get rebuilt.
-        if (!repo.listLessonFiles(lessonId).length) repo.dropSessions(lessonId);
+        // The last file takes the files folder out of the runs' read-only folders (see store()).
+        if (!repo.listLessonFiles(lessonId).length) repo.markFilesStale(lessonId);
         await local.remove(lessonId, name);
         const run = deps.runHost();
         if (run.machine === local.machine) return;
@@ -248,13 +269,21 @@ export function createFilesService(deps: {
      * here and may be a server folder) and Lerna can't read them yet (not inside a usable folder, not a
      * file already added from that path).
      */
-    needsAsking(lessonId: string, text: string): { path: string; kind: 'file' | 'folder' }[] {
+    async needsAsking(lessonId: string, text: string): Promise<{ path: string; kind: 'file' | 'folder' }[]> {
       const ssh = deps.config().transport === 'ssh';
+      const found = findPaths(text);
+      // Over SSH, `~/…` is the server's home: compare with the attached folders' real server paths.
+      const srvHome = ssh && found.some((r) => serverForm(r).startsWith('~')) ? await serverHome(lessonId) : null;
+      const onServer = (raw: string) => {
+        const p = serverForm(raw);
+        if (!srvHome || !p.startsWith('~')) return p;
+        return p === '~' ? srvHome : path.posix.join(srvHome, p.slice(2));
+      };
       const folders = repo.usableFolders(lessonId).map((f) => f.path);
       const sources = new Set(repo.listLessonFiles(lessonId).map((f) => f.sourcePath).filter((p): p is string => !!p));
       const out: { path: string; kind: 'file' | 'folder' }[] = [];
       const seen = new Set<string>();
-      for (const raw of findPaths(text)) {
+      for (const raw of found) {
         const abs = normalizePath(raw, home());
         const mac = onMac(abs);
         let kind: 'file' | 'folder';
@@ -265,14 +294,14 @@ export function createFilesService(deps: {
           if (sources.has(mac.real)) continue;
         } else if (ssh) {
           kind = 'folder';
-          key = serverForm(raw);
+          key = onServer(raw);
         } else if (mac?.st.isDirectory()) {
           kind = 'folder';
           key = mac.real;
         } else {
           continue;
         }
-        const candidates = ssh ? [key, abs, serverForm(raw)] : [key, abs];
+        const candidates = ssh ? [key, abs, onServer(raw)] : [key, abs];
         if (folders.some((f) => candidates.some((c) => within(c, f)))) continue;
         if (seen.has(key)) continue;
         seen.add(key);
@@ -285,12 +314,16 @@ export function createFilesService(deps: {
      * Before a run: copies files the run machine lacks from the Mac copy, and returns that machine's files
      * folder (null without files) and the system-prompt block listing each file there.
      */
-    prepare(lessonId: string): Promise<{ readDir: string | null; system: string }> {
+    prepare(lessonId: string): Promise<{ readDir: string | null; system: string; sessionsDropped: boolean }> {
       return serial(lessonId, async () => {
+        // The files folder appeared or went away since the last run: sessions made with the old folders go.
+        const sessionsDropped = repo.takeFilesStale(lessonId);
+        if (sessionsDropped) repo.dropSessions(lessonId);
         const files = repo.listLessonFiles(lessonId);
-        if (!files.length) return { readDir: null, system: '' };
+        if (!files.length) return { readDir: null, system: '', sessionsDropped };
         const run = deps.runHost();
         const dir = await run.dir(lessonId);
+        rememberHome(run.machine, dir);
         if (run.machine !== local.machine) await prune(lessonId, run, new Set(files.map((f) => f.name)));
         const listed: LessonFile[] = [];
         for (const f of files) {
@@ -306,10 +339,11 @@ export function createFilesService(deps: {
           }
           listed.push(f);
         }
-        if (!listed.length) return { readDir: null, system: '' };
+        if (!listed.length) return { readDir: null, system: '', sessionsDropped };
         const lines = listed.map((f) => `${path.posix.join(dir, f.name)} (${f.kind}, ${sizeText(f.size)})`);
         return {
           readDir: dir,
+          sessionsDropped,
           system: `\n\n<lesson-files>\nThe reader added these files to the lesson; read them when relevant:\n${lines.join('\n')}\n</lesson-files>`,
         };
       });
