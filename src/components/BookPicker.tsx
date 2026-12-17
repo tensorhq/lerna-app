@@ -1,9 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import type { Book, Folder } from '@/lib/types';
+import type { Book, Folder, LessonFile } from '@/lib/types';
 import { EnvPanel } from '@/components/EnvPanel';
 import { FolderList } from '@/components/FolderList';
+import { FilesList } from '@/components/files/FilesList';
 import { moveTarget } from '@/lib/client/move';
 
 const NEW = '__new__';
@@ -125,7 +126,7 @@ export function BookPicker({ books, value, onChange, onBooksChange, disabled, la
  * The lesson header's book menu: the book's name opens a panel to move the lesson to another book (it is
  * filed as that book's last chapter; `book` follows once the move succeeds) and to edit its code folders.
  */
-export function BookMenu({ lessonId, book, onMove, folders, foldersBusy, onFoldersChange }: {
+export function BookMenu({ lessonId, book, onMove, folders, foldersBusy, onFoldersChange, files = [], onRemoveFile }: {
   /** When set, the menu has an Environment section. */
   lessonId?: string;
   book: Book | null;
@@ -134,6 +135,9 @@ export function BookMenu({ lessonId, book, onMove, folders, foldersBusy, onFolde
   /** A turn is running: folders can't change now. */
   foldersBusy: boolean;
   onFoldersChange: (folders: Folder[]) => Promise<void>;
+  /** Files the reader added to the lesson, listed under the folders when there are any. */
+  files?: LessonFile[];
+  onRemoveFile?: (name: string) => Promise<void>;
 }) {
   const { books, setBooks, reload, error: loadError } = useBooks();
   const [open, setOpen] = useState(false);
@@ -203,6 +207,7 @@ export function BookMenu({ lessonId, book, onMove, folders, foldersBusy, onFolde
             <FolderList folders={folders} onChange={onFoldersChange} disabled={foldersBusy}
               busyNote="You can change folders when Lerna finishes." />
           </section>
+          {files.length > 0 && onRemoveFile && <section><FilesList files={files} onRemove={onRemoveFile} /></section>}
           {lessonId && (
             <section>
               <p className="book-pop-label">Environment</p>

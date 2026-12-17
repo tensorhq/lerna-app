@@ -5,7 +5,8 @@ export type StreamError = { error: ClaudeErrorKind | 'busy' | 'http'; message: s
 export type SSEHandlers = {
   onMeta?: (data: Record<string, string>) => void;
   onText?: (delta: string) => void;
-  onDone?: (text: string) => void;
+  /** `denied`: paths Lerna tried to open and was refused (lesson turns; empty otherwise). */
+  onDone?: (text: string, done: { denied: string[] }) => void;
   onError?: (e: StreamError) => void;
 };
 
@@ -57,7 +58,11 @@ export async function postSSE(url: string, body: unknown, h: SSEHandlers, signal
     if (finished) return;
     if (event === 'meta') h.onMeta?.(data);
     else if (event === 'text') h.onText?.(String(data?.delta ?? ''));
-    else if (event === 'done') { finished = true; h.onDone?.(String(data?.text ?? '')); }
+    else if (event === 'done') {
+      finished = true;
+      const denied = Array.isArray(data?.denied) ? data.denied.filter((p: unknown): p is string => typeof p === 'string') : [];
+      h.onDone?.(String(data?.text ?? ''), { denied });
+    }
     else if (event === 'error') fail({ error: data?.error ?? 'failed', message: String(data?.message ?? '') });
   };
   try {

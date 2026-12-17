@@ -413,7 +413,7 @@ pre code { font-size: 14px; background: none; padding: 0; }
 .pin-more input::placeholder { color: #ab9f88; }
 
 /* In the composer's sticky block, above the field: it never covers Continue/Send. The list opens upward. */
-.composer-above { display: flex; justify-content: flex-end; margin: 0 0 8px; }
+.composer-above { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin: 0 0 8px; }
 .hidden-pins { position: relative; display: flex; justify-content: flex-end; font-family: var(--sans); }
 .hidden-pins ul { position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 30; }
 .hidden-toggle { background: var(--paper-2); color: var(--ink-2); border-color: var(--rule); font-size: 12px; box-shadow: 0 4px 14px -8px rgba(60, 40, 10, 0.4); }
@@ -584,6 +584,34 @@ pre code { font-size: 14px; background: none; padding: 0; }
 .brand a.brand-link:hover { text-decoration: underline; }
 .brand .head-link { float: right; font: normal 13px var(--sans); color: var(--muted); text-transform: none; letter-spacing: 0; }
 .brand a { color: inherit; text-decoration: none; }
+
+/* ---------- Lesson files: asking before access, drops, the files list ---------- */
+.access-bar {
+  flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px;
+  padding: 10px 12px; background: var(--paper-2); border: 1px solid var(--rule); border-radius: 10px;
+  box-shadow: 0 4px 14px -8px rgba(60, 40, 10, 0.4); font: 13.5px/1.4 var(--sans); color: var(--ink);
+}
+.access-question { flex: 1 1 auto; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.access-paths { flex-basis: 100%; order: 1; list-style: none; margin: 0; padding: 0; max-height: 8.5em; overflow: auto; }
+.access-paths li { padding: 1px 0; overflow-wrap: anywhere; }
+.access-actions { display: flex; gap: 6px; flex: none; margin-left: auto; }
+.access-errors { flex-basis: 100%; list-style: none; margin: 0; padding: 0; color: var(--accent); font-size: 12.5px; }
+.paper-coach.is-dropping, .column.is-dropping { outline: 2px dashed var(--accent); outline-offset: -6px; border-radius: 10px; }
+.drop-status { flex: 1 1 100%; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; font: 12.5px/1.3 var(--sans); }
+.drop-label {
+  flex-basis: 100%; margin: 0; padding: 10px; text-align: center; color: var(--accent); font-weight: 500;
+  border: 1px dashed var(--accent); border-radius: 10px; background: var(--paper-2);
+}
+.file-chip { padding: 5px 11px; border: 1px solid var(--rule); border-radius: 999px; background: var(--paper-2); color: var(--ink-2); }
+.drop-problems { flex-basis: 100%; list-style: none; margin: 0; padding: 0; color: var(--accent); }
+.drop-problems li { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.files-list { font-family: var(--sans); font-size: 13px; }
+.file-rows { list-style: none; margin: 0; padding: 0; }
+.file-row { display: flex; align-items: center; gap: 12px; padding: 6px 0; border-top: 1px solid var(--rule); }
+.file-row:last-child { border-bottom: 1px solid var(--rule); }
+.file-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font-weight: 500; }
+.file-size { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
+.files-list .book-error { margin: 6px 0 0; }
 
 /* ---------- Code folders ---------- */
 .folders { font-family: var(--sans); font-size: 13px; }

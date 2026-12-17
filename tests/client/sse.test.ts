@@ -45,4 +45,12 @@ describe('postSSE', () => {
     await postSSE('/x', {}, { onError: (e) => errs.push(e.error) });
     expect(errs).toEqual(['busy', 'failed']);
   });
+  it('passes the done event\'s denied paths (strings only; none when absent)', async () => {
+    const got: string[][] = [];
+    respond([frame('done', { text: 'ok', denied: ['/a/b.txt', 3, '/c'] })]);
+    await postSSE('/x', {}, { onDone: (_t, d) => got.push(d.denied) });
+    respond([frame('done', { text: 'ok' })]);
+    await postSSE('/x', {}, { onDone: (_t, d) => got.push(d.denied) });
+    expect(got).toEqual([['/a/b.txt', '/c'], []]);
+  });
 });

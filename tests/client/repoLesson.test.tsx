@@ -40,6 +40,7 @@ function state(over: Partial<LessonState['data'] & object> = {}): LessonState {
     },
     notFound: false, turn: null, sideStreams: {}, error: null,
     moveToBook: vi.fn(), saveFolders: vi.fn(), dismissError: vi.fn(),
+    addFiles: vi.fn(async () => []), removeFile: vi.fn(), checkPaths: vi.fn(async () => []), deniedPaths: [], dismissDenied: vi.fn(),
     sendTurn: vi.fn(async () => true), retryTurn: vi.fn(), ask: vi.fn(async () => 'sNew'), followUp: vi.fn(),
     setPinState: vi.fn(async () => {}), saveOutline: vi.fn(), refresh: vi.fn(),
   } as unknown as LessonState;

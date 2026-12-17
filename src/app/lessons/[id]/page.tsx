@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Composer } from '@/components/Composer';
+import { Composer, composerAbove } from '@/components/Composer';
 import { ErrorBanner } from '@/components/ErrorBanner';
 import { HealthChecking } from '@/components/HealthChecking';
 import { useHealthGate } from '@/components/useHealthGate';
@@ -21,6 +21,8 @@ import { PaperLesson } from '@/components/paper/PaperLesson';
 import { RepoLesson } from '@/components/repo/RepoLesson';
 import { CodeRunsContext, useCodeRuns } from '@/components/useCodeRuns';
 import { useNotes } from '@/components/useNotes';
+import { useAccessAsk } from '@/components/files/AccessBar';
+import { useFileDrop } from '@/components/files/DropZone';
 import { useReadingPosition } from '@/components/useReadingPosition';
 import { cleanStreamingText } from '@/lib/client/text';
 import type { Anchor } from '@/lib/types';
@@ -82,6 +84,8 @@ function TopicLesson({ id, L }: { id: string; L: LessonState }) {
   const geo = useAnchors(surfaceRef, anchored, layoutKey, hovered, draft);
 
   const onDraft = useCallback((r: Range | null) => setDraft(r), []);
+  const access = useAccessAsk(id, L);
+  const drop = useFileDrop(L.addFiles);
   const onAsk = useCallback(async (anchor: Anchor, question: string) => {
     setDrawer(true);
     const sid = await L.ask(anchor, question);
@@ -121,7 +125,8 @@ function TopicLesson({ id, L }: { id: string; L: LessonState }) {
   return (
     <div className="lesson-page">
       <OutlineBar lesson={data.lesson} busy={lessonBusy} onSave={L.saveOutline} mode={mode} onMode={setMode}
-        book={<BookMenu lessonId={id} book={data.book} onMove={L.moveToBook} folders={data.folders ?? []} foldersBusy={lessonBusy} onFoldersChange={L.saveFolders} />} />
+        book={<BookMenu lessonId={id} book={data.book} onMove={L.moveToBook} folders={data.folders ?? []} foldersBusy={lessonBusy} onFoldersChange={L.saveFolders}
+          files={data.files ?? []} onRemoveFile={L.removeFile} />} />
       <ErrorBanner error={L.error} onDismiss={L.dismissError} />
 
       {notesMode && (
@@ -147,7 +152,8 @@ function TopicLesson({ id, L }: { id: string; L: LessonState }) {
         )))}
 
         <CodeRunsContext.Provider value={runs}>
-          <main className="column" onMouseMove={onColumnMove} onMouseLeave={() => setHovered(null)} onClick={onColumnClick}>
+          <main className={`column${drop.dragging ? ' is-dropping' : ''}`} onMouseMove={onColumnMove} onMouseLeave={() => setHovered(null)} onClick={onColumnClick}
+            {...drop.zone}>
             {messages.map((m) =>
               m.role === 'teacher'
                 ? <Fragment key={m.id}><TeacherMessage id={m.id} content={m.content} /><ChangedFiles files={m.changedFiles} folders={data.folders} /></Fragment>
@@ -171,8 +177,9 @@ function TopicLesson({ id, L }: { id: string; L: LessonState }) {
             {messages.length > 1 && !lessonBusy && (
               <p className="hint">Select any passage in the lesson to ask about it in the margin.</p>
             )}
-            <Composer disabled={lessonBusy} onSend={L.sendTurn}
-              above={closed.length > 0 && <HiddenPins closed={closed} numbers={numbers} onReopen={(sid) => { void L.setPinState(sid, 'open'); setFocusId(sid); }} />} />
+            <Composer disabled={lessonBusy || access.held} status={access.status} onSend={access.send} draft={access.draft}
+              above={composerAbove(access.bar, drop.status,
+                closed.length > 0 && <HiddenPins closed={closed} numbers={numbers} onReopen={(sid) => { void L.setPinState(sid, 'open'); setFocusId(sid); }} />)} />
           </main>
 
           {collapsed.map((q) => {

@@ -173,7 +173,8 @@ export function RepoLesson({ id, L }: { id: string; L: LessonState }) {
   return (
     <div className="lesson-page paper-lesson-page">
       <OutlineBar lesson={data.lesson} busy={lessonBusy} onSave={L.saveOutline} mode={mode} onMode={setMode}
-        book={<BookMenu lessonId={id} book={data.book} onMove={L.moveToBook} folders={data.folders ?? []} foldersBusy={lessonBusy} onFoldersChange={L.saveFolders} />} />
+        book={<BookMenu lessonId={id} book={data.book} onMove={L.moveToBook} folders={data.folders ?? []} foldersBusy={lessonBusy} onFoldersChange={L.saveFolders}
+          files={data.files ?? []} onRemoveFile={L.removeFile} />} />
       <ErrorBanner error={L.error} onDismiss={L.dismissError} />
 
       {notesMode && <NotesPane N={N} numbers={numbers} header={N.notes?.repo ? <PaperGlance title="Codebase at a glance" {...N.notes.repo} /> : undefined} />}

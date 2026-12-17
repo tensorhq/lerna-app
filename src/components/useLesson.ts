@@ -5,7 +5,7 @@ import { createLatest } from '@/lib/client/latest';
 import { postSSE, type StreamError } from '@/lib/client/sse';
 import { moveLessonToBook, withMovedLesson } from '@/lib/client/move';
 import type { CellView } from '@/lib/run/types';
-import type { Anchor, Book, Folder, Lesson, LessonView, Message, OutlineStep, Paper, PinState, Repo, SideQuestion, SideTurn } from '@/lib/types';
+import type { Anchor, Book, Folder, Lesson, LessonFile, LessonView, Message, OutlineStep, Paper, PinState, Repo, SideQuestion, SideTurn } from '@/lib/types';
 
 export type LessonData = {
   lesson: Lesson;
@@ -18,6 +18,8 @@ export type LessonData = {
   busy: boolean;
   /** The lesson's code folders. */
   folders: Folder[];
+  /** Files the reader added to the lesson. */
+  files: LessonFile[];
   messages: Message[];
   sideQuestions: SideQuestion[];
   sideTurns: Record<string, SideTurn[]>;
@@ -30,6 +32,15 @@ export type LessonData = {
 /** A side answer or follow-up streaming in this tab. `userText` is the pending follow-up, if any. */
 export type SideStream = { text: string; userText?: string };
 
+/** A dropped file, its bytes base64. */
+export type FileUpload = { name: string; data: string };
+/** One file or path the server couldn't add, and why. */
+export type AddError = { path: string; error: string };
+/** A path in a message that Lerna can't read yet. */
+export type AskPath = { path: string; kind: 'file' | 'folder' };
+
+const json = { 'Content-Type': 'application/json' };
+
 export function useLesson(id: string) {
   const [data, setData] = useState<LessonData | null>(null);
   const [notFound, setNotFound] = useState(false);
@@ -37,6 +48,8 @@ export function useLesson(id: string) {
   const [turn, setTurn] = useState<{ userText: string; text: string } | null>(null);
   const [sideStreams, setSideStreams] = useState<Record<string, SideStream>>({});
   const [error, setError] = useState<StreamError | null>(null);
+  /** Paths Lerna tried to open and was refused in this tab's last turn. */
+  const [deniedPaths, setDeniedPaths] = useState<string[]>([]);
   const alive = useRef(true);
 
   useEffect(() => {
@@ -92,16 +105,18 @@ export function useLesson(id: string) {
   /** Runs a lesson turn. `userText` is shown as the pending student message ('' for a retry: it is already stored). */
   const runTurn = useCallback(async (body: object, userText: string): Promise<boolean> => {
     setTurn({ userText, text: '' });
+    setDeniedPaths([]);
     let ok = false;
+    let denied: string[] = [];
     await postSSE(`/api/lessons/${id}/turn`, body, {
       onText: (d) => setTurn((t) => (t ? { ...t, text: t.text + d } : t)),
-      onDone: () => { ok = true; },
+      onDone: (_text, done) => { ok = true; denied = done.denied; },
       onError: (e) => {
         if (e.error === 'busy') setData((d) => (d ? { ...d, busy: true } : d));
         else setError(e);
       },
     });
-    await refresh(() => setTurn(null));
+    await refresh(() => { setTurn(null); if (denied.length) setDeniedPaths(denied); });
     return ok;
   }, [id, refresh]);
 
@@ -209,8 +224,44 @@ export function useLesson(id: string) {
     if (alive.current) setData((d) => d && { ...d, folders: body.folders as Folder[] });
   }, [id, latest]);
 
+  /**
+   * Adds files to the lesson: dropped uploads, or paths the reader allowed (a folder path attaches it).
+   * Resolves with what couldn't be added; throws with the server's message when nothing could be done.
+   */
+  const addFiles = useCallback(async (input: { uploads?: FileUpload[]; paths?: string[] }): Promise<AddError[]> => {
+    const res = await fetch(`/api/lessons/${id}/files`, { method: 'POST', headers: json, body: JSON.stringify(input) });
+    const body = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(body?.error ?? (res.statusText || `failed (${res.status})`));
+    latest.invalidate();
+    if (alive.current) setData((d) => d && { ...d, files: body.files as LessonFile[], folders: body.folders as Folder[] });
+    return (body.errors ?? []) as AddError[];
+  }, [id, latest]);
+
+  /** Deletes the lesson's copy of a file; throws with the server's message. */
+  const removeFile = useCallback(async (name: string) => {
+    // The request guard wants JSON on every mutating request, DELETE included.
+    const res = await fetch(`/api/lessons/${id}/files?name=${encodeURIComponent(name)}`, { method: 'DELETE', headers: json, body: '{}' });
+    const body = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(body?.error ?? (res.statusText || `failed (${res.status})`));
+    latest.invalidate();
+    if (alive.current) setData((d) => d && { ...d, files: body.files as LessonFile[] });
+  }, [id, latest]);
+
+  /** Paths in `text` Lerna can't read yet; none when the check fails (the message just sends). */
+  const checkPaths = useCallback(async (text: string): Promise<AskPath[]> => {
+    try {
+      const res = await fetch(`/api/lessons/${id}/files/check`, { method: 'POST', headers: json, body: JSON.stringify({ text }) });
+      if (!res.ok) return [];
+      const body = await res.json();
+      return Array.isArray(body?.ask) ? (body.ask as AskPath[]) : [];
+    } catch {
+      return [];
+    }
+  }, [id]);
+
   return {
     data, notFound, turn, sideStreams, error, moveToBook, saveFolders,
+    addFiles, removeFile, checkPaths, deniedPaths, dismissDenied: useCallback(() => setDeniedPaths([]), []),
     dismissError: () => setError(null),
     sendTurn, retryTurn, ask, followUp, setPinState, saveOutline, refresh,
   };

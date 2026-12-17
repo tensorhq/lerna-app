@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, memo, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { Composer } from '@/components/Composer';
+import { Composer, composerAbove } from '@/components/Composer';
 import { HiddenPins } from '@/components/HiddenPins';
 import { NotesView } from '@/components/NotesView';
 import { ChangedFiles } from '@/components/FolderList';
@@ -11,6 +11,8 @@ import { hitTest, useAnchors, type AnchorGeo } from '@/components/useAnchors';
 import type { LessonState } from '@/components/useLesson';
 import type { useNotes } from '@/components/useNotes';
 import { InlinePins } from '@/components/paper/InlinePins';
+import { useAccessAsk } from '@/components/files/AccessBar';
+import { useFileDrop } from '@/components/files/DropZone';
 import { cleanStreamingText } from '@/lib/client/text';
 import { isMessageAnchor, type Anchor, type SideQuestion } from '@/lib/types';
 
@@ -146,6 +148,8 @@ export function LernaColumn({
   const key = `${mode}:${messages.length}:${messages.at(-1)?.id}:${turn?.text.length ?? -1}:${relayout}:${anchored.map((p) => p.id + p.state).join(',')}`;
   const geo = useAnchors(colRef, anchored, key, hovered, draft, 'mg');
   const onDraft = useCallback((r: Range | null) => setDraft(r), []);
+  const access = useAccessAsk(data.lesson.id, L);
+  const drop = useFileDrop(L.addFiles);
 
   // Lerna's column lands on the newest message: on open, when a turn starts, and on every new reply.
   const newest = turn ? `turn:${messages.length}` : messages.at(-1)?.id ?? '';
@@ -166,7 +170,7 @@ export function LernaColumn({
   const started = messages.some((m) => m.role === 'teacher');
 
   return (
-    <div ref={scrollRef} className={`paper-coach${drawer ? ' is-open' : ''}`} role="region" aria-label="Lerna">
+    <div ref={scrollRef} className={`paper-coach${drawer ? ' is-open' : ''}${drop.dragging ? ' is-dropping' : ''}`} role="region" aria-label="Lerna" {...drop.zone}>
       <div ref={colRef} className="paper-coach-inner" {...surfacePointer(colRef, geo, hovered, setHovered, (sid) => {
         if (pins.find((s) => s.id === sid)?.state === 'collapsed') setPin(sid, 'open');
         setFocusId(sid);
@@ -212,8 +216,9 @@ export function LernaColumn({
           )}
           {messages.length > 1 && !lessonBusy && <p className="hint">{hint}</p>}
         </div>
-        <Composer disabled={lessonBusy} onSend={L.sendTurn}
-          above={(closed.length > 0 || (elsewhere?.length ?? 0) > 0) && <HiddenPins closed={closed} elsewhere={elsewhere} numbers={numbers} onReopen={onReopen} />} />
+        <Composer disabled={lessonBusy || access.held} status={access.status} onSend={access.send} draft={access.draft}
+          above={composerAbove(access.bar, drop.status,
+            (closed.length > 0 || (elsewhere?.length ?? 0) > 0) && <HiddenPins closed={closed} elsewhere={elsewhere} numbers={numbers} onReopen={onReopen} />)} />
         {!notesMode && <SelectionPopover surfaceRef={colRef} onDraft={onDraft} onAsk={onAsk} />}
       </div>
     </div>

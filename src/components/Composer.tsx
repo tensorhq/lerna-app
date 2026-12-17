@@ -1,20 +1,28 @@
 'use client';
 
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+
+/** What goes above the composer (asking bars, dropped files, hidden pins); null when there is nothing. */
+export function composerAbove(...parts: ReactNode[]): ReactNode {
+  const shown = parts.filter((p) => p !== null && p !== undefined && p !== false && p !== '');
+  return shown.length ? <>{shown.map((p, i) => <Fragment key={i}>{p}</Fragment>)}</> : null;
+}
 
 /**
  * Reply to Lerna. Disabled while a lesson turn is running; Enter sends, Shift+Enter breaks.
  * The draft is cleared on send and restored if the turn fails.
  */
-export function Composer({ disabled, status, onSend, above }: {
+export function Composer({ disabled, status, onSend, above, draft = '' }: {
   disabled: boolean;
   status?: string;
   /** Shown right-aligned just above the field, in the composer's sticky block (so it never covers the buttons). */
   above?: ReactNode;
   /** Resolves false if the turn failed: the text is given back so it isn't lost. */
   onSend: (text: string) => Promise<boolean>;
+  /** Text the field opens with (a message held unsent when the reader last left). */
+  draft?: string;
 }) {
-  const [text, setText] = useState('');
+  const [text, setText] = useState(draft);
   const ref = useRef<HTMLTextAreaElement>(null);
 
   useLayoutEffect(() => {
