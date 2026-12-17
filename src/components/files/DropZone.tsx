@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { errorText } from '@/components/files/AccessBar';
 import type { LessonState } from '@/components/useLesson';
+import { LIMITS, mb } from '@/lib/files/limits';
 
 const FOLDER_NOTE = "Folders can't be dropped: attach one from the folder menu.";
 
@@ -88,7 +89,11 @@ export function useFileDrop(addFiles: LessonState['addFiles']) {
       setDragging(false);
       const { files, folders } = dropped(e.dataTransfer);
       if (folders) problem(FOLDER_NOTE);
-      if (files.length) void add(files);
+      // Refused before reading, in the server's words: a file over the limit is never read or sent.
+      const tooBig = files.filter((f) => f.size > LIMITS.fileBytes);
+      tooBig.forEach((f) => problem(`Too large (over ${mb(LIMITS.fileBytes)}): ${f.name}`));
+      const ok = files.filter((f) => f.size <= LIMITS.fileBytes);
+      if (ok.length) void add(ok);
     },
   };
 

@@ -10,12 +10,12 @@ import { FolderError, MAX_FOLDERS, checkFolders } from '@/lib/folders';
 import { BusyError } from '@/lib/lesson/service';
 import type { FilesHost } from '@/lib/files/host';
 import { fileKind, safeName, uniqueName } from '@/lib/files/kinds';
-import { LIMITS, findPaths, normalizePath } from '@/lib/files/paths';
+import { findPaths, normalizePath } from '@/lib/files/paths';
+import { LIMITS, mb } from '@/lib/files/limits';
 
 export type AddResult = { files: LessonFile[]; folders: Folder[]; errors: { path: string; error: string }[] };
 
 const HEAD_BYTES = 8192;
-const mb = (n: number) => `${n / (1024 * 1024)} MB`;
 
 /** A refusal shown to the reader for one file or path. */
 class FileRefusal extends Error {}

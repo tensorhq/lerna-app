@@ -272,6 +272,22 @@ describe('dropping files on Lerna’s column', () => {
   });
 });
 
+describe('dropping a file over the size limit', () => {
+  it('is refused with the server\u2019s words, never read and never posted', async () => {
+    await mount();
+    const zone = host.querySelector('.paper-coach')!;
+    const big = new File(['x'], 'huge.pdf', { type: 'application/pdf' });
+    Object.defineProperty(big, 'size', { value: 20 * 1024 * 1024 + 1 });
+    const read = vi.spyOn(FileReader.prototype, 'readAsDataURL');
+    await act(async () => { zone.dispatchEvent(dropEvent('drop', [big])); });
+    await flush();
+    expect(read).not.toHaveBeenCalled();
+    expect(posts()).toHaveLength(0);
+    expect(host.querySelector('.drop-status')?.textContent).toContain('Too large (over 20 MB): huge.pdf');
+    read.mockRestore();
+  });
+});
+
 describe('the folder menu’s files list', () => {
   it('lists name and size under Files you added; Remove deletes the lesson’s copy', async () => {
     server.files = [file('slides.pdf', 2.4 * 1024 * 1024), file('fig.png', 820 * 1024)];

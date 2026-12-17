@@ -1,6 +1,6 @@
 import path from 'node:path';
 
-export const LIMITS = { fileBytes: 20 * 1024 * 1024, lessonBytes: 200 * 1024 * 1024 };
+export { LIMITS } from '@/lib/files/limits';
 
 const START = String.raw`(?:file:\/\/|~\/|\/)`;
 // Quoted: opening quote not glued to a word (so apostrophes in prose don't open one).
