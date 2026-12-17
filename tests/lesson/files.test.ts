@@ -5,7 +5,7 @@ import path from 'node:path';
 import { openDb } from '@/lib/db/db';
 import { createRepo, type Repo } from '@/lib/db/repo';
 import type { ClaudeRunner } from '@/lib/claude/runner';
-import type { RunOpts } from '@/lib/claude/args';
+import { buildArgs, type RunOpts } from '@/lib/claude/args';
 import type { ClaudeEvent, Denial } from '@/lib/claude/stream';
 import { createLessonService, offerablePaths, refusedReadOffer } from '@/lib/lesson/service';
 import { createSideService } from '@/lib/side/service';
@@ -151,6 +151,36 @@ describe('lesson turns and lesson files', () => {
     const b = svc.startPaperLesson('p2');
     await collect(b.events);
     expect(r.calls[2].readDirs).toBeUndefined();
+  });
+});
+
+describe('end to end: allow → prepare → turn → claude args', () => {
+  it("a file allowed by path is in the files folder, the system block and a path-scoped Read allow; a secret isn't", async () => {
+    const r = recorder((_, n) => (n === 1 ? doneEv(OUTLINE, 'S1') : doneEv('ok', 'S2')));
+    const { svc, lessonId } = await started(r.runner);
+    fs.writeFileSync(path.join(tmp, 'notes.md'), '# notes\n');
+    fs.writeFileSync(path.join(tmp, '.netrc'), 'machine x password y');
+    const added = await files.allow(lessonId, ['~/notes.md', '~/.netrc']);
+    expect(added.errors).toEqual([{ path: '~/.netrc', error: "Lerna doesn't read secret files like this one: ~/.netrc" }]);
+    expect(added.files.map((f) => f.name)).toEqual(['notes.md']);
+
+    const dir = fs.realpathSync(filesDir(lessonId));
+    const prepared = await files.prepare(lessonId);
+    expect(prepared.readDir).toBe(dir);
+    expect(prepared.system).toContain(`${dir}/notes.md (text, 8 bytes)`);
+    expect(prepared.system).not.toContain('netrc');
+    repo.markFilesStale(lessonId); // as if not prepared yet: the turn prepares again
+
+    await collect(svc.sendTurn(lessonId, 'read my notes'));
+    const o = r.calls[1];
+    expect(o.appendSystemPrompt).toContain(`${dir}/notes.md`);
+    expect(o.prompt).toContain('I added: notes.md.');
+    const args = buildArgs(o);
+    const allowed = args.slice(args.indexOf('--allowedTools') + 1, args.indexOf('--add-dir'));
+    expect(allowed).toContain(`Read(/${dir}/**)`);
+    expect(allowed.some((a) => a.startsWith('Edit('))).toBe(false);
+    expect(args[args.indexOf('--add-dir') + 1]).toBe(dir);
+    expect(fs.readdirSync(dir)).toEqual(['notes.md']);
   });
 });
 
