@@ -92,6 +92,19 @@ export function offerablePaths(denials: Denial[], canOffer: (d: Denial) => boole
   return out;
 }
 
+const real = (p: string) => { try { return fs.realpathSync(p); } catch { return p; } };
+const inside = (p: string, dir: string) => p === dir || p.startsWith(dir.endsWith('/') ? dir : `${dir}/`);
+
+/**
+ * Whether a refused path is already covered: the original of a lesson file (its copy is what the run reads),
+ * or inside a folder the run may read (attached folders and the files folder).
+ */
+export function alreadyAllowed(p: string, files: { sourcePath: string | null }[], readDirs: string[]): boolean {
+  const rp = real(p);
+  if (files.some((f) => f.sourcePath && (f.sourcePath === p || real(f.sourcePath) === rp))) return true;
+  return readDirs.some((d) => inside(p, d) || inside(rp, real(d)));
+}
+
 /**
  * Which refused reads may be offered, by where the run was. Locally: what exists on this Mac. Over SSH
  * (Ruling R10): only a refused Grep/Glob `path`, a folder that Allow attaches through the usual folder checks
@@ -248,8 +261,9 @@ export function createLessonService(deps: {
         if (fileNote) repo.clearFileNotes(lessonId, fileNote.upTo);
         const changed: string[] = [];
         const denied: Denial[] = [];
+        let setup: Awaited<ReturnType<typeof runSetup>> = { system: '', dirs: {} };
         const source = collectChanges(collectDenied((async function* () {
-          const { system, dirs } = await runSetup(repo, lessonId, folders, deps);
+          const { system, dirs } = setup = await runSetup(repo, lessonId, folders, deps);
           // Read after runSetup: preparing the files may have dropped the session.
           const resume = repo.getLesson(lessonId)?.claudeSessionId ?? null;
           // No session (the start failed before one existed, or it was dropped): seed the history so the teacher has it.
@@ -285,7 +299,7 @@ export function createLessonService(deps: {
           // markReported only clears a run whose ran_at is unchanged, so a run that finished during the turn stays unreported.
           for (const r of runs.reported) repo.markReported(r.messageId, r.index, r.ranAt);
           try { onTurnDone?.(lessonId); } catch (err) { console.error('[lesson] onTurnDone failed', err); }
-          return { ...done, text: shown, denied: offerablePaths(denied, canOffer) };
+          return { ...done, text: shown, denied: offerablePaths(denied, (d) => !alreadyAllowed(d.path, repo.listLessonFiles(lessonId), setup.dirs.readDirs ?? []) && canOffer(d)) };
         }, release);
       } catch (err) {
         release();

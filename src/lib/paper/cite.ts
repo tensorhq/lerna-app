@@ -17,7 +17,10 @@ export function citation(m: {
   else who = names[0] ?? '';
   if (m.origin === 'file') {
     const title = m.title.trim().replace(/\.$/, '');
-    const added = new Date(m.fetchedAt ?? 0).toISOString().slice(0, 10);
+    const d = new Date(m.fetchedAt ?? 0);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    // The reader's local calendar day, not UTC's.
+    const added = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
     return `${title}. ${who ? `${who}. ` : ''}${m.fileName ?? 'PDF'}, added ${added}.`;
   }
   const year = m.published.slice(0, 4);

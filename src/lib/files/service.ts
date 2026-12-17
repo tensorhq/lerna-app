@@ -365,11 +365,11 @@ export function createFilesService(deps: {
             throw new Error(`Couldn't copy this lesson's files to the server: ${f.name}: ${(err as Error).message}`);
           }
         }
-        const lines = files.map((f) => `${path.posix.join(dir, f.name)} (${f.kind}, ${sizeText(f.size)})`);
+        const lines = files.map((f) => `${path.posix.join(dir, f.name)} (${f.kind}, ${sizeText(f.size)})${f.sourcePath ? ` \u2014 the reader's ${f.sourcePath}` : ''}`);
         return {
           readDir: dir,
           sessionsDropped,
-          system: `\n\n<lesson-files>\nThe reader added these files to the lesson; read them when relevant:\n${lines.join('\n')}\n</lesson-files>`,
+          system: `\n\n<lesson-files>\nThe reader added these files to the lesson; read them when relevant:\n${lines.join('\n')}\nWhen the reader names one of those original paths, read the copy listed here. If something the reader names isn't readable, say they can drop the file into the lesson or allow it when Lerna asks; never suggest commands such as /add-dir.\n</lesson-files>`,
         };
       });
     },

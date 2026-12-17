@@ -213,6 +213,35 @@ describe('denied paths on the turn', () => {
   });
 });
 
+describe('refused reads already covered by lesson files', () => {
+  it('drops a lesson file original and anything inside a folder or the files folder', async () => {
+    const orig = path.join(tmp, 'notes.txt');
+    fs.writeFileSync(orig, 'n');
+    const link = path.join(tmp, 'link.txt');
+    fs.symlinkSync(orig, link);
+    const code = path.join(tmp, 'code2');
+    fs.mkdirSync(code);
+    const inCode = path.join(code, 'a.txt');
+    fs.writeFileSync(inCode, 'a');
+    const other = path.join(tmp, 'other.txt');
+    fs.writeFileSync(other, 'o');
+    let lessonId = '';
+    const r = recorder((_, n) => (n === 1 ? doneEv(OUTLINE, 'S1') : [
+      { type: 'session', sessionId: 'S2' }, { type: 'text', delta: 'ok' },
+      { type: 'denied', denials: [orig, link, inCode, path.join(filesDir(lessonId), 'a.pdf'), other].map((p) => ({ tool: 'Read' as const, path: p })) },
+      { type: 'done', sessionId: 'S2', text: 'ok' },
+    ]));
+    const st = await started(r.runner);
+    const { svc } = st;
+    lessonId = st.lessonId;
+    repo.addFolder(lessonId, code, false);
+    await files.allow(lessonId, [orig]);
+    fs.writeFileSync(path.join(filesDir(lessonId), 'a.pdf'), 'x');
+    const ev = await collect(svc.sendTurn(lessonId, 'hello'));
+    expect(ev.at(-1)).toMatchObject({ type: 'done', denied: [other] });
+  });
+});
+
 describe('which refused reads are offered', () => {
   const denials = (): Denial[] => [
     { tool: 'Read', path: '/srv/notes.txt' }, { tool: 'Grep', path: '/srv/proj' }, { tool: 'Glob', path: '/srv/data' },

@@ -418,8 +418,19 @@ describe('prepare', () => {
     expect(await s.prepare(lessonId)).toEqual({
       readDir: dir,
       sessionsDropped: true,
-      system: `\n\n<lesson-files>\nThe reader added these files to the lesson; read them when relevant:\n${dir}/a.pdf (pdf, ${PDF.length} bytes)\n</lesson-files>`,
+      system: `\n\n<lesson-files>\nThe reader added these files to the lesson; read them when relevant:\n${dir}/a.pdf (pdf, ${PDF.length} bytes)\nWhen the reader names one of those original paths, read the copy listed here. If something the reader names isn't readable, say they can drop the file into the lesson or allow it when Lerna asks; never suggest commands such as /add-dir.\n</lesson-files>`,
     });
+  });
+
+  it('says where an allowed file came from', async () => {
+    const real = write('Papers/My Paper.pdf', PDF);
+    const s = service();
+    await s.allow(lessonId, [real]);
+    const dir = fs.realpathSync(filesDir());
+    const out = await s.prepare(lessonId);
+    expect(out.system).toContain(`${dir}/My Paper.pdf (pdf, ${PDF.length} bytes) \u2014 the reader's ${real}\n`);
+    expect(out.system).toContain('read the copy listed here');
+    expect(out.system).toContain('never suggest commands such as /add-dir');
   });
 
   it('prepare copies files missing on the run machine and lists their paths there', async () => {
@@ -431,7 +442,7 @@ describe('prepare', () => {
     expect(server.store.get(`${lessonId}/b.png`)).toEqual(PNG);
     expect(out.readDir).toBe(`/srv/files/${lessonId}`);
     expect(out.system).toBe(`\n\n<lesson-files>\nThe reader added these files to the lesson; read them when relevant:\n`
-      + `/srv/files/${lessonId}/a.txt (text, 5 bytes)\n/srv/files/${lessonId}/b.png (image, ${PNG.length} bytes)\n</lesson-files>`);
+      + `/srv/files/${lessonId}/a.txt (text, 5 bytes)\n/srv/files/${lessonId}/b.png (image, ${PNG.length} bytes)\nWhen the reader names one of those original paths, read the copy listed here. If something the reader names isn't readable, say they can drop the file into the lesson or allow it when Lerna asks; never suggest commands such as /add-dir.\n</lesson-files>`);
     expect(repo.listLessonFiles(lessonId).map((f) => f.machines)).toEqual([['local', 'ssh:box'], ['local', 'ssh:box']]);
     await s.prepare(lessonId);
     expect(server.puts).toEqual(['a.txt', 'b.png']);
