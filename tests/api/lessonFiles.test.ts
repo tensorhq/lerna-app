@@ -9,6 +9,8 @@ import { localFilesHost } from '@/lib/files/host';
 import { POST, DELETE } from '@/app/api/lessons/[id]/files/route';
 import { POST as check } from '@/app/api/lessons/[id]/files/check/route';
 import { GET as getLesson } from '@/app/api/lessons/[id]/route';
+import { LIMITS } from '@/lib/files/limits';
+import nextConfig from '../../next.config';
 
 const g = globalThis as unknown as { __lerna?: unknown };
 const b64 = (s: string) => Buffer.from(s).toString('base64');
@@ -51,6 +53,20 @@ describe('POST /files', () => {
     expect(body.folders).toHaveLength(1);
     expect(body.errors).toHaveLength(1);
     expect(body.errors[0].path).toBe('~/missing');
+  });
+  it('parses an upload body over 10 MB (a 9 MB file as base64 JSON)', async () => {
+    const data = Buffer.alloc(9 * 1024 * 1024, 0x61).toString('base64');
+    const req = post({ uploads: [{ name: 'big.txt', data }] });
+    const res = await POST(req, ctx(id));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.errors).toEqual([]);
+    expect(body.files).toMatchObject([{ name: 'big.txt', size: 9 * 1024 * 1024 }]);
+  });
+  it("Next's proxy buffers request bodies big enough for a 50 MB paper PDF as base64 JSON", () => {
+    const max = nextConfig.experimental?.proxyClientMaxBodySize;
+    expect(typeof max).toBe('number');
+    expect(max as number).toBeGreaterThanOrEqual(Math.ceil(LIMITS.paperBytes / 3) * 4 + 64 * 1024);
   });
   it('accepts an empty body object', async () => {
     const res = await POST(post({}), ctx(id));
