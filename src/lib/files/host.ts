@@ -78,7 +78,7 @@ export function sshFilesHost(host: string, installId: string, run: RemoteRun = s
       checkName(name);
       const d = rel(lessonId);
       const tmp = `${d}/${shellQuote(`.tmp-${crypto.randomBytes(6).toString('hex')}`)}`;
-      const r = await run(host, `mkdir -p ${d} && base64 -d > ${tmp} && mv -f ${tmp} ${d}/${shellQuote(name)}`, bytes.toString('base64'), PUT_TIMEOUT_MS);
+      const r = await run(host, `mkdir -p ${d} && base64 -d > ${tmp} && [ "$(wc -c < ${tmp} | tr -d ' ')" -eq ${bytes.length} ] && mv -f ${tmp} ${d}/${shellQuote(name)}`, bytes.toString('base64'), PUT_TIMEOUT_MS);
       if (r.code !== 0) throw fail("Couldn't copy the file to the server", r);
     },
     async remove(lessonId, name) {

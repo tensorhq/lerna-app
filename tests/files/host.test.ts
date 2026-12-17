@@ -73,6 +73,7 @@ describe('sshFilesHost', () => {
     expect(c.cmd).toContain(`'it'\\''s.txt'`);
     expect(c.cmd).toContain('base64 -d >');
     expect(c.cmd).toContain('mv -f');
+    expect(c.cmd).toContain('-eq 5 ] && mv -f');
     expect(c.timeout).toBe(120_000);
   });
 
