@@ -49,6 +49,8 @@ describe('safeName', () => {
     expect(safeName('...')).toBeNull();
     expect(safeName('')).toBeNull();
     expect(safeName('a/')).toBeNull();
+    for (const n of [' ..', '. .', ' . ..', '.. ', ' . ', '\t..\n']) expect(safeName(n)).toBeNull();
+    expect(safeName(' . .x')).toBe('x');
   });
 
   it('limits to 120 characters, keeping the extension', () => {

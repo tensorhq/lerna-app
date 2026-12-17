@@ -43,8 +43,13 @@ export function fileKind(name: string, head: Buffer): FileKind | null {
 /** A file name safe to store: base name only, no control chars or leading dots, <= 120 chars. */
 export function safeName(name: string): string | null {
   const base = name.split(/[\\/]/).pop() ?? '';
-  const clean = base.replace(/[\u0000-\u001f\u007f]/g, '').replace(/^\.+/, '').trim();
-  if (!clean) return null;
+  let clean = base.replace(/[\u0000-\u001f\u007f]/g, '');
+  // Trim and strip leading dots until stable, so ' ..' or '. .' cannot leave '.' or '..'.
+  for (let prev = ''; prev !== clean; ) {
+    prev = clean;
+    clean = clean.trim().replace(/^\.+/, '');
+  }
+  if (!clean || clean === '.' || clean === '..') return null;
   if (clean.length <= 120) return clean;
   const dot = clean.lastIndexOf('.');
   const ext = dot > 0 && clean.length - dot <= 20 ? clean.slice(dot) : '';
